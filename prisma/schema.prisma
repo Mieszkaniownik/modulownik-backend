@@ -1,0 +1,1293 @@
+// Modułownik - PWr Student Companion App
+// Database Schema for MVP
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== LOCATION HIERARCHY ====================
+// Campus → Dorm → Floor → Module → Room
+
+model Campus {
+  id          String   @id @default(cuid())
+  name        String   @unique // e.g., "Campus A", "Politechnika"
+  description String?
+  latitude    Float?
+  longitude   Float?
+  imageUrl    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  dorms       Dorm[]
+  posts       Post[]
+  events      Event[]
+  marketItems MarketItem[]
+}
+
+model Dorm {
+  id          String   @id @default(cuid())
+  name        String // e.g., "T-19", "T-17"
+  address     String?
+  description String?
+  latitude    Float?
+  longitude   Float?
+  imageUrl    String?
+  campusId    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  campus      Campus       @relation(fields: [campusId], references: [id], onDelete: Cascade)
+  floors      Floor[]
+  posts       Post[]
+  events      Event[]
+  marketItems MarketItem[]
+
+  @@unique([campusId, name])
+}
+
+model Floor {
+  id          String   @id @default(cuid())
+  number      Int // Floor number (0 = ground floor)
+  description String?
+  dormId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  dorm        Dorm         @relation(fields: [dormId], references: [id], onDelete: Cascade)
+  modules     Module[]
+  posts       Post[]
+  events      Event[]
+  marketItems MarketItem[]
+
+  @@unique([dormId, number])
+}
+
+model Module {
+  id          String   @id @default(cuid())
+  name        String // e.g., "A", "B", "1", "2"
+  description String?
+  floorId     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  floor          Floor           @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  rooms          Room[]
+  posts          Post[]
+  events         Event[]
+  chores         Chore[]
+  moduleMessages ModuleMessage[]
+  shoppingLists  ShoppingList[]
+  expenses       Expense[]
+  invoices       Invoice[]
+  settlements    Settlement[]
+
+  @@unique([floorId, name])
+}
+
+model Room {
+  id        String   @id @default(cuid())
+  number    String // Room number
+  capacity  Int      @default(2)
+  moduleId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  module    Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  residents User[]
+
+  @@unique([moduleId, number])
+}
+
+// ==================== USER & AUTH ====================
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  nickname     String?  @unique
+  avatarUrl    String?
+  bio          String?
+  studentId    String?  @unique // Index number
+  faculty      String?
+  yearOfStudy  Int?
+  isVerified   Boolean  @default(false)
+  isAdmin      Boolean  @default(false)
+  points       Int      @default(0) // Gamification points
+  roomId       String? // Current room assignment
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  room               Room?             @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  posts              Post[]
+  comments           Comment[]
+  events             Event[]           @relation("EventCreator")
+  eventAttendees     EventAttendee[]
+  marketItems        MarketItem[]
+  sentMessages       Message[]         @relation("SentMessages")
+  receivedMessages   Message[]         @relation("ReceivedMessages")
+  chatParticipations ChatParticipant[]
+  notifications      Notification[]
+  pointLogs          PointLog[]
+  reports            Report[]          @relation("ReportAuthor")
+  reportedReports    Report[]          @relation("ReportedUser")
+  reactions          Reaction[]
+
+  // Chores Management
+  createdChores        Chore[]              @relation("ChoreCreator")
+  choreAssignments     ChoreAssignment[]
+  choreLogs            ChoreLog[]           @relation("ChoreLogUser")
+  moduleMessages       ModuleMessage[]
+  moduleMessageReplies ModuleMessageReply[]
+
+  // Shopping
+  shoppingItemsAdded     ShoppingItem[]     @relation("ShoppingItemAddedBy")
+  shoppingItemsPurchased ShoppingItem[]     @relation("ShoppingItemPurchasedBy")
+  shoppingRotations      ShoppingRotation[]
+  shoppingPurchases      ShoppingPurchase[]
+
+  // Finance
+  expensesPaid     Expense[]        @relation("ExpensePaidBy")
+  expenseSplits    ExpenseSplit[]
+  budgets          Budget[]
+  invoicesCreated  Invoice[]        @relation("InvoiceCreator")
+  invoicePayments  InvoicePayment[]
+  settlementsOwed  Settlement[]     @relation("SettlementFrom")
+  settlementsOwing Settlement[]     @relation("SettlementTo")
+
+  // Services (3.2)
+  serviceProvider ServiceProvider?
+  serviceBookings ServiceBooking[] @relation("ServiceClient")
+  serviceReviews  ServiceReview[]  @relation("ServiceReviewer")
+
+  // Food Sharing (3.3)
+  foodListings     FoodListing[] @relation("FoodOwner")
+  foodReservations FoodListing[] @relation("FoodReserver")
+
+  // Issues (3.5)
+  issues        Issue[]        @relation("IssueAuthor")
+  issueVotes    IssueVote[]
+  issueComments IssueComment[] @relation("IssueCommentAuthor")
+
+  // Reviews (3.6)
+  locationReviews LocationReview[] @relation("LocationReviewAuthor")
+  locationWishes  LocationWish[]   @relation("WishAuthor")
+  wishVotes       WishVote[]
+
+  // Groups (3.7)
+  createdGroups       CommunityGroup[]     @relation("GroupCreator")
+  groupMemberships    GroupMember[]
+  groupMessages       GroupMessage[]       @relation("GroupMessageAuthor")
+  groupEventsCreated  GroupEvent[]         @relation("GroupEventCreator")
+  groupEventAttendees GroupEventAttendee[]
+
+  // Alerts (3.9)
+  alerts             LocalAlert[]        @relation("AlertAuthor")
+  alertVerifications AlertVerification[]
+}
+
+// ==================== POSTS & FEED ====================
+
+enum PostType {
+  ANNOUNCEMENT // Official announcements
+  NOTICE // Notice board posts
+  QUESTION // Questions/help requests
+  WARNING // Warnings (water issues, etc.)
+  SOCIAL // Social posts
+  SERVICE // Offering services
+}
+
+enum PostScope {
+  CAMPUS
+  DORM
+  FLOOR
+  MODULE
+}
+
+model Post {
+  id          String    @id @default(cuid())
+  title       String
+  content     String
+  type        PostType  @default(NOTICE)
+  scope       PostScope
+  isPinned    Boolean   @default(false)
+  isAnonymous Boolean   @default(false)
+  imageUrls   String[] // Array of image URLs
+  authorId    String
+  campusId    String?
+  dormId      String?
+  floorId     String?
+  moduleId    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  author    User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  campus    Campus?    @relation(fields: [campusId], references: [id], onDelete: Cascade)
+  dorm      Dorm?      @relation(fields: [dormId], references: [id], onDelete: Cascade)
+  floor     Floor?     @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  module    Module?    @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  comments  Comment[]
+  reactions Reaction[]
+  reports   Report[]
+
+  @@index([scope, campusId])
+  @@index([scope, dormId])
+  @@index([scope, floorId])
+  @@index([scope, moduleId])
+  @@index([createdAt])
+}
+
+model Comment {
+  id          String   @id @default(cuid())
+  content     String
+  isAnonymous Boolean  @default(false)
+  authorId    String
+  postId      String
+  parentId    String? // For nested comments
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  author    User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  post      Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  parent    Comment?   @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[]  @relation("CommentReplies")
+  reactions Reaction[]
+
+  @@index([postId])
+}
+
+model Reaction {
+  id        String   @id @default(cuid())
+  emoji     String // e.g., "👍", "❤️", "😂"
+  userId    String
+  postId    String?
+  commentId String?
+  createdAt DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post    Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId, emoji])
+  @@unique([userId, commentId, emoji])
+}
+
+// ==================== EVENTS ====================
+
+model Event {
+  id           String    @id @default(cuid())
+  title        String
+  description  String
+  startTime    DateTime
+  endTime      DateTime?
+  location     String?
+  imageUrl     String?
+  maxAttendees Int?
+  isPublic     Boolean   @default(true)
+  scope        PostScope
+  creatorId    String
+  campusId     String?
+  dormId       String?
+  floorId      String?
+  moduleId     String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  creator   User            @relation("EventCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  campus    Campus?         @relation(fields: [campusId], references: [id], onDelete: Cascade)
+  dorm      Dorm?           @relation(fields: [dormId], references: [id], onDelete: Cascade)
+  floor     Floor?          @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  module    Module?         @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  attendees EventAttendee[]
+
+  @@index([startTime])
+  @@index([scope, campusId])
+}
+
+enum AttendeeStatus {
+  GOING
+  INTERESTED
+  NOT_GOING
+}
+
+model EventAttendee {
+  id        String         @id @default(cuid())
+  status    AttendeeStatus
+  userId    String
+  eventId   String
+  createdAt DateTime       @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+}
+
+// ==================== MARKETPLACE ====================
+
+enum ItemCategory {
+  ELECTRONICS
+  FURNITURE
+  BOOKS
+  CLOTHING
+  FOOD
+  KITCHEN
+  OTHER
+}
+
+enum ItemCondition {
+  NEW
+  LIKE_NEW
+  GOOD
+  FAIR
+  POOR
+}
+
+enum ListingType {
+  SELL
+  GIVE_AWAY
+  TRADE
+  WANTED
+}
+
+model MarketItem {
+  id          String        @id @default(cuid())
+  title       String
+  description String
+  price       Float? // Null for give away
+  category    ItemCategory
+  condition   ItemCondition
+  listingType ListingType
+  imageUrls   String[]
+  isAvailable Boolean       @default(true)
+  scope       PostScope
+  sellerId    String
+  campusId    String?
+  dormId      String?
+  floorId     String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  seller User    @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  campus Campus? @relation(fields: [campusId], references: [id], onDelete: Cascade)
+  dorm   Dorm?   @relation(fields: [dormId], references: [id], onDelete: Cascade)
+  floor  Floor?  @relation(fields: [floorId], references: [id], onDelete: Cascade)
+
+  @@index([category])
+  @@index([isAvailable])
+  @@index([scope, campusId])
+}
+
+// ==================== REAL-TIME CHAT ====================
+
+model Chat {
+  id        String   @id @default(cuid())
+  name      String? // For group chats
+  isGroup   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  participants ChatParticipant[]
+  messages     Message[]
+}
+
+model ChatParticipant {
+  id         String    @id @default(cuid())
+  userId     String
+  chatId     String
+  isAdmin    Boolean   @default(false)
+  joinedAt   DateTime  @default(now())
+  lastReadAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, chatId])
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  content    String
+  imageUrl   String?
+  chatId     String
+  senderId   String
+  receiverId String? // For direct messages tracking
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  chat     Chat  @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  sender   User  @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User? @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: SetNull)
+
+  @@index([chatId, createdAt])
+}
+
+// ==================== GAMIFICATION ====================
+
+enum PointAction {
+  POST_CREATED
+  COMMENT_ADDED
+  EVENT_CREATED
+  EVENT_ATTENDED
+  ITEM_SOLD
+  ITEM_GIVEN
+  HELPFUL_ANSWER
+  REPORT_VERIFIED
+  DAILY_LOGIN
+  PROFILE_COMPLETED
+}
+
+model PointLog {
+  id        String      @id @default(cuid())
+  points    Int
+  action    PointAction
+  userId    String
+  createdAt DateTime    @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// ==================== NOTIFICATIONS ====================
+
+enum NotificationType {
+  NEW_COMMENT
+  NEW_REACTION
+  NEW_MESSAGE
+  EVENT_REMINDER
+  ITEM_INQUIRY
+  ANNOUNCEMENT
+  POINTS_EARNED
+  SYSTEM
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  type      NotificationType
+  title     String
+  message   String
+  data      Json? // Additional data (postId, eventId, etc.)
+  isRead    Boolean          @default(false)
+  userId    String
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+}
+
+// ==================== REPORTS & MODERATION ====================
+
+enum ReportReason {
+  SPAM
+  INAPPROPRIATE
+  HARASSMENT
+  FALSE_INFO
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
+
+model Report {
+  id             String       @id @default(cuid())
+  reason         ReportReason
+  description    String?
+  status         ReportStatus @default(PENDING)
+  authorId       String
+  reportedUserId String?
+  postId         String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  author       User  @relation("ReportAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  reportedUser User? @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: SetNull)
+  post         Post? @relation(fields: [postId], references: [id], onDelete: SetNull)
+}
+
+// ==================== CHORES MANAGEMENT ====================
+
+enum ChoreFrequency {
+  DAILY
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+  CUSTOM
+}
+
+enum ChoreStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  SKIPPED
+  OVERDUE
+}
+
+model Chore {
+  id          String         @id @default(cuid())
+  name        String
+  description String?
+  frequency   ChoreFrequency @default(WEEKLY)
+  customDays  Int? // For CUSTOM frequency
+  points      Int            @default(10) // Points awarded for completion
+  moduleId    String
+  createdById String
+  isActive    Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  module      Module            @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  createdBy   User              @relation("ChoreCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  assignments ChoreAssignment[]
+  logs        ChoreLog[]
+
+  @@index([moduleId])
+}
+
+model ChoreAssignment {
+  id          String    @id @default(cuid())
+  choreId     String
+  userId      String
+  startDate   DateTime
+  endDate     DateTime?
+  isCurrently Boolean   @default(true) // Currently assigned
+  order       Int       @default(0) // Position in rotation
+  createdAt   DateTime  @default(now())
+
+  chore Chore @relation(fields: [choreId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([choreId])
+  @@index([userId])
+}
+
+model ChoreLog {
+  id          String      @id @default(cuid())
+  choreId     String
+  userId      String
+  status      ChoreStatus
+  scheduledAt DateTime
+  completedAt DateTime?
+  notes       String?
+  createdAt   DateTime    @default(now())
+
+  chore Chore @relation(fields: [choreId], references: [id], onDelete: Cascade)
+  user  User  @relation("ChoreLogUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([choreId])
+  @@index([userId])
+  @@index([scheduledAt])
+}
+
+// Anonymous module messages for conflict resolution
+model ModuleMessage {
+  id          String   @id @default(cuid())
+  content     String
+  isAnonymous Boolean  @default(true)
+  authorId    String
+  moduleId    String
+  isResolved  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  author  User                 @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  module  Module               @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  replies ModuleMessageReply[]
+
+  @@index([moduleId])
+}
+
+model ModuleMessageReply {
+  id              String   @id @default(cuid())
+  content         String
+  isAnonymous     Boolean  @default(true)
+  authorId        String
+  moduleMessageId String
+  createdAt       DateTime @default(now())
+
+  author        User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  moduleMessage ModuleMessage @relation(fields: [moduleMessageId], references: [id], onDelete: Cascade)
+
+  @@index([moduleMessageId])
+}
+
+// ==================== SHOPPING ROTATION ====================
+
+model ShoppingList {
+  id        String   @id @default(cuid())
+  name      String   @default("Shared Shopping List")
+  moduleId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  module    Module             @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  items     ShoppingItem[]
+  rotation  ShoppingRotation[]
+  purchases ShoppingPurchase[]
+
+  @@unique([moduleId, name])
+}
+
+model ShoppingItem {
+  id             String    @id @default(cuid())
+  name           String
+  quantity       Int       @default(1)
+  unit           String? // e.g., "pcs", "kg", "L"
+  estimatedPrice Float?
+  isPurchased    Boolean   @default(false)
+  purchasedById  String?
+  purchasedAt    DateTime?
+  shoppingListId String
+  addedById      String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  shoppingList ShoppingList @relation(fields: [shoppingListId], references: [id], onDelete: Cascade)
+  addedBy      User         @relation("ShoppingItemAddedBy", fields: [addedById], references: [id], onDelete: Cascade)
+  purchasedBy  User?        @relation("ShoppingItemPurchasedBy", fields: [purchasedById], references: [id], onDelete: SetNull)
+
+  @@index([shoppingListId])
+}
+
+model ShoppingRotation {
+  id             String   @id @default(cuid())
+  userId         String
+  shoppingListId String
+  order          Int // Position in the rotation queue
+  isCurrentTurn  Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shoppingList ShoppingList @relation(fields: [shoppingListId], references: [id], onDelete: Cascade)
+
+  @@unique([shoppingListId, userId])
+  @@unique([shoppingListId, order])
+}
+
+model ShoppingPurchase {
+  id             String   @id @default(cuid())
+  userId         String
+  shoppingListId String
+  totalAmount    Float
+  itemCount      Int
+  receipt        String? // URL to receipt image
+  createdAt      DateTime @default(now())
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shoppingList ShoppingList @relation(fields: [shoppingListId], references: [id], onDelete: Cascade)
+
+  @@index([shoppingListId])
+  @@index([userId])
+}
+
+// ==================== FINANCE TRACKER ====================
+
+enum ExpenseCategory {
+  RENT
+  UTILITIES
+  GROCERIES
+  HOUSEHOLD
+  ENTERTAINMENT
+  TRANSPORT
+  FOOD_DELIVERY
+  INTERNET
+  SUBSCRIPTIONS
+  OTHER
+}
+
+enum ExpenseType {
+  PERSONAL
+  SHARED // Split among module members
+}
+
+model Expense {
+  id          String          @id @default(cuid())
+  title       String
+  amount      Float
+  category    ExpenseCategory
+  type        ExpenseType     @default(PERSONAL)
+  description String?
+  receipt     String? // URL to receipt image
+  date        DateTime        @default(now())
+  paidById    String
+  moduleId    String? // Null for personal expenses
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  paidBy User           @relation("ExpensePaidBy", fields: [paidById], references: [id], onDelete: Cascade)
+  module Module?        @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  splits ExpenseSplit[]
+
+  @@index([paidById])
+  @@index([moduleId])
+  @@index([date])
+  @@index([category])
+}
+
+model ExpenseSplit {
+  id        String    @id @default(cuid())
+  expenseId String
+  userId    String
+  amount    Float
+  isPaid    Boolean   @default(false)
+  paidAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([expenseId, userId])
+}
+
+model Budget {
+  id        String          @id @default(cuid())
+  name      String
+  amount    Float
+  category  ExpenseCategory
+  period    String // "monthly", "weekly"
+  userId    String
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category, period])
+}
+
+// ==================== INVOICES & SETTLEMENTS ====================
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+model Invoice {
+  id          String        @id @default(cuid())
+  title       String
+  description String?
+  totalAmount Float
+  dueDate     DateTime
+  status      InvoiceStatus @default(DRAFT)
+  moduleId    String
+  createdById String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  module    Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  createdBy User             @relation("InvoiceCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  items     InvoiceItem[]
+  payments  InvoicePayment[]
+
+  @@index([moduleId])
+  @@index([status])
+  @@index([dueDate])
+}
+
+model InvoiceItem {
+  id          String @id @default(cuid())
+  invoiceId   String
+  description String
+  amount      Float
+  quantity    Int    @default(1)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model InvoicePayment {
+  id        String   @id @default(cuid())
+  invoiceId String
+  userId    String
+  amount    Float
+  paidAt    DateTime @default(now())
+  notes     String?
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@index([userId])
+}
+
+// Settlement tracking for debts between users
+model Settlement {
+  id          String    @id @default(cuid())
+  fromUserId  String // Who owes
+  toUserId    String // Who is owed
+  amount      Float
+  description String?
+  moduleId    String
+  isSettled   Boolean   @default(false)
+  settledAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  fromUser User   @relation("SettlementFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser   User   @relation("SettlementTo", fields: [toUserId], references: [id], onDelete: Cascade)
+  module   Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@index([fromUserId])
+  @@index([toUserId])
+  @@index([moduleId])
+}
+
+// ==================== MICRO-SERVICES (3.2) ====================
+
+enum ServiceCategory {
+  TUTORING // Korepetycje
+  REPAIR // Naprawa
+  CLEANING // Sprzątanie
+  COOKING // Gotowanie
+  TRANSPORT // Transport
+  IT_HELP // Pomoc IT
+  PHOTOGRAPHY // Fotografia
+  DESIGN // Design
+  LANGUAGE // Języki
+  FITNESS // Fitness/Sport
+  OTHER
+}
+
+model ServiceProvider {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  bio          String
+  skills       String[]
+  hourlyRate   Float?
+  isAvailable  Boolean  @default(true)
+  rating       Float    @default(0)
+  totalReviews Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  services ServiceListing[]
+  bookings ServiceBooking[]
+  reviews  ServiceReview[]
+}
+
+model ServiceListing {
+  id          String          @id @default(cuid())
+  title       String
+  description String
+  category    ServiceCategory
+  price       Float? // Null = negotiable
+  priceType   String          @default("per_hour") // per_hour, flat_rate, negotiable
+  imageUrls   String[]
+  isActive    Boolean         @default(true)
+  providerId  String
+  scope       PostScope
+  campusId    String?
+  dormId      String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  provider ServiceProvider  @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  bookings ServiceBooking[]
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model ServiceBooking {
+  id          String        @id @default(cuid())
+  serviceId   String
+  providerId  String
+  clientId    String
+  scheduledAt DateTime
+  duration    Int? // Minutes
+  notes       String?
+  status      BookingStatus @default(PENDING)
+  price       Float?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  service  ServiceListing  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  provider ServiceProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  client   User            @relation("ServiceClient", fields: [clientId], references: [id], onDelete: Cascade)
+  review   ServiceReview?
+
+  @@index([clientId])
+  @@index([providerId])
+  @@index([scheduledAt])
+}
+
+model ServiceReview {
+  id         String   @id @default(cuid())
+  rating     Int // 1-5
+  comment    String?
+  bookingId  String   @unique
+  providerId String
+  reviewerId String
+  createdAt  DateTime @default(now())
+
+  booking  ServiceBooking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  provider ServiceProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  reviewer User            @relation("ServiceReviewer", fields: [reviewerId], references: [id], onDelete: Cascade)
+}
+
+// ==================== PERISHABLE FOOD SHARING (3.3) ====================
+
+enum FoodCategory {
+  DAIRY
+  MEAT
+  VEGETABLES
+  FRUITS
+  BREAD
+  BEVERAGES
+  SNACKS
+  PREPARED_MEALS
+  FROZEN
+  OTHER
+}
+
+enum FoodStatus {
+  AVAILABLE
+  RESERVED
+  TAKEN
+  EXPIRED
+}
+
+model FoodListing {
+  id           String       @id @default(cuid())
+  title        String
+  description  String?
+  category     FoodCategory
+  quantity     String // e.g., "2 eggs", "half loaf"
+  expiresAt    DateTime
+  imageUrls    String[]
+  location     String? // Where to pick up
+  status       FoodStatus   @default(AVAILABLE)
+  ownerId      String
+  reservedById String?
+  scope        PostScope
+  campusId     String?
+  dormId       String?
+  floorId      String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  owner      User  @relation("FoodOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  reservedBy User? @relation("FoodReserver", fields: [reservedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([expiresAt])
+  @@index([category])
+}
+
+// ==================== ISSUES & INCIDENTS (3.5) ====================
+
+enum IssueCategory {
+  TECHNICAL // Plumbing, electrical, etc.
+  SAFETY // Security concerns
+  CLEANLINESS // Hygiene issues
+  NOISE // Noise complaints
+  FACILITIES // Common area issues
+  PEST // Pest problems
+  OTHER
+}
+
+enum IssuePriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum IssueStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+  WONT_FIX
+}
+
+model Issue {
+  id          String        @id @default(cuid())
+  title       String
+  description String
+  category    IssueCategory
+  priority    IssuePriority @default(MEDIUM)
+  status      IssueStatus   @default(OPEN)
+  imageUrls   String[]
+  location    String? // Specific location description
+  isAnonymous Boolean       @default(false)
+  upvotes     Int           @default(0)
+  authorId    String
+  campusId    String?
+  dormId      String?
+  floorId     String?
+  resolvedAt  DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  author   User           @relation("IssueAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  votes    IssueVote[]
+  comments IssueComment[]
+
+  @@index([status])
+  @@index([priority])
+  @@index([category])
+}
+
+model IssueVote {
+  id        String   @id @default(cuid())
+  issueId   String
+  userId    String
+  createdAt DateTime @default(now())
+
+  issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([issueId, userId])
+}
+
+model IssueComment {
+  id         String   @id @default(cuid())
+  content    String
+  isOfficial Boolean  @default(false) // From admin/management
+  issueId    String
+  authorId   String
+  createdAt  DateTime @default(now())
+
+  issue  Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  author User  @relation("IssueCommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([issueId])
+}
+
+// ==================== REVIEWS & RATINGS (3.6) ====================
+
+enum ReviewTargetType {
+  FLOOR
+  MODULE
+  ROOM
+  DORM
+}
+
+model LocationReview {
+  id          String           @id @default(cuid())
+  targetType  ReviewTargetType
+  targetId    String // ID of floor/module/room/dorm
+  rating      Int // 1-5 stars
+  title       String?
+  content     String?
+  pros        String[]
+  cons        String[]
+  authorId    String
+  isAnonymous Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  author User @relation("LocationReviewAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@unique([authorId, targetType, targetId])
+  @@index([targetType, targetId])
+}
+
+// Wishlist/Needs for locations
+model LocationWish {
+  id          String           @id @default(cuid())
+  title       String
+  description String?
+  targetType  ReviewTargetType
+  targetId    String
+  authorId    String
+  upvotes     Int              @default(0)
+  isResolved  Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+
+  author User       @relation("WishAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  votes  WishVote[]
+
+  @@index([targetType, targetId])
+}
+
+model WishVote {
+  id        String   @id @default(cuid())
+  wishId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  wish LocationWish @relation(fields: [wishId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([wishId, userId])
+}
+
+// ==================== LOCAL COMMUNITIES/GROUPS (3.7) ====================
+
+enum GroupCategory {
+  SPORTS
+  GAMING
+  STUDY
+  HOBBY
+  MUSIC
+  MOVIES
+  FOOD
+  TRAVEL
+  SOCIAL
+  OTHER
+}
+
+model CommunityGroup {
+  id          String        @id @default(cuid())
+  name        String
+  description String?
+  category    GroupCategory
+  imageUrl    String?
+  isPrivate   Boolean       @default(false)
+  scope       PostScope
+  campusId    String?
+  dormId      String?
+  creatorId   String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  creator  User           @relation("GroupCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  members  GroupMember[]
+  messages GroupMessage[]
+  events   GroupEvent[]
+
+  @@index([category])
+  @@index([scope])
+}
+
+enum GroupRole {
+  MEMBER
+  MODERATOR
+  ADMIN
+}
+
+model GroupMember {
+  id       String    @id @default(cuid())
+  groupId  String
+  userId   String
+  role     GroupRole @default(MEMBER)
+  joinedAt DateTime  @default(now())
+
+  group CommunityGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+}
+
+model GroupMessage {
+  id        String   @id @default(cuid())
+  content   String
+  imageUrl  String?
+  groupId   String
+  authorId  String
+  createdAt DateTime @default(now())
+
+  group  CommunityGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  author User           @relation("GroupMessageAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([groupId, createdAt])
+}
+
+model GroupEvent {
+  id           String    @id @default(cuid())
+  title        String
+  description  String?
+  startTime    DateTime
+  endTime      DateTime?
+  location     String?
+  maxAttendees Int?
+  groupId      String
+  creatorId    String
+  createdAt    DateTime  @default(now())
+
+  group     CommunityGroup       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  creator   User                 @relation("GroupEventCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  attendees GroupEventAttendee[]
+
+  @@index([groupId])
+  @@index([startTime])
+}
+
+model GroupEventAttendee {
+  id        String         @id @default(cuid())
+  eventId   String
+  userId    String
+  status    AttendeeStatus
+  createdAt DateTime       @default(now())
+
+  event GroupEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+}
+
+// ==================== LOCAL ALERTS (3.9) ====================
+
+enum AlertType {
+  SAFETY // Security concerns
+  SERVICE // Elevator, utilities maintenance
+  WEATHER // Weather warnings
+  EVENT // Fire drills, inspections
+  LOST_FOUND // Lost and found items
+  NOISE // Noise alerts
+  TRAFFIC // Traffic or road issues
+  OTHER
+}
+
+enum AlertStatus {
+  UNVERIFIED
+  VERIFIED
+  EXPIRED
+}
+
+model LocalAlert {
+  id          String      @id @default(cuid())
+  type        AlertType
+  title       String
+  description String?
+  location    String
+  latitude    Float?
+  longitude   Float?
+  status      AlertStatus @default(UNVERIFIED)
+  expiresAt   DateTime?
+  authorId    String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  author        User                @relation("AlertAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  verifications AlertVerification[]
+
+  @@index([type])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model AlertVerification {
+  id        String   @id @default(cuid())
+  alertId   String
+  userId    String
+  isValid   Boolean // true = confirms, false = denies
+  createdAt DateTime @default(now())
+
+  alert LocalAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([alertId, userId])
+}

@@ -1,0 +1,563 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+
+import { DatabaseService } from "../database/database.service";
+import {
+  BalanceQueryDto,
+  CreateBudgetDto,
+  CreateExpenseDto,
+  CreateSettlementDto,
+  ExpenseQueryDto,
+  MarkSettlementPaidDto,
+  UpdateBudgetDto,
+  UpdateExpenseDto,
+} from "./dto";
+
+const userSelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  nickname: true,
+  avatarUrl: true,
+};
+
+@Injectable()
+export class FinanceService {
+  constructor(private readonly db: DatabaseService) {}
+
+  // ==================== EXPENSES ====================
+
+  async createExpense(dto: CreateExpenseDto, userId: string) {
+    const expense = await this.db.expense.create({
+      data: {
+        title: dto.description,
+        amount: dto.amount,
+        category: dto.category,
+        type: dto.type ?? "PERSONAL",
+        description: dto.description,
+        receipt: dto.receiptUrl,
+        date: dto.date ?? new Date(),
+        paidById: userId,
+        moduleId: dto.moduleId,
+      },
+      include: {
+        paidBy: { select: userSelect },
+        module: true,
+        splits: {
+          include: {
+            user: { select: userSelect },
+          },
+        },
+      },
+    });
+
+    // Create expense splits if shared and splits provided
+    if (dto.type === "SHARED" && dto.moduleId) {
+      if (dto.splits && dto.splits.length > 0) {
+        // Use custom splits
+        await Promise.all(
+          dto.splits.map((split) =>
+            this.db.expenseSplit.create({
+              data: {
+                expenseId: expense.id,
+                userId: split.userId,
+                amount: split.amount,
+              },
+            }),
+          ),
+        );
+      } else if (dto.splitEvenly) {
+        // Split evenly among module members
+        const moduleMembers = await this.db.user.findMany({
+          where: {
+            room: {
+              module: { id: dto.moduleId },
+            },
+          },
+          select: { id: true },
+        });
+
+        if (moduleMembers.length > 0) {
+          const splitAmount = dto.amount / moduleMembers.length;
+          await Promise.all(
+            moduleMembers
+              .filter((m) => m.id !== userId) // Don't split to payer
+              .map((member) =>
+                this.db.expenseSplit.create({
+                  data: {
+                    expenseId: expense.id,
+                    userId: member.id,
+                    amount: splitAmount,
+                  },
+                }),
+              ),
+          );
+        }
+      }
+    }
+
+    return this.getExpenseById(expense.id);
+  }
+
+  async getExpenses(query: ExpenseQueryDto) {
+    const where: any = {};
+
+    if (query.moduleId) where.moduleId = query.moduleId;
+    if (query.paidById) where.paidById = query.paidById;
+    if (query.category) where.category = query.category;
+    if (query.type) where.type = query.type;
+
+    if (query.startDate || query.endDate) {
+      where.date = {};
+      if (query.startDate) where.date.gte = query.startDate;
+      if (query.endDate) where.date.lte = query.endDate;
+    }
+
+    return this.db.expense.findMany({
+      where,
+      include: {
+        paidBy: { select: userSelect },
+        module: true,
+        splits: {
+          include: {
+            user: { select: userSelect },
+          },
+        },
+      },
+      orderBy: { date: "desc" },
+    });
+  }
+
+  async getExpenseById(id: string) {
+    const expense = await this.db.expense.findUnique({
+      where: { id },
+      include: {
+        paidBy: { select: userSelect },
+        module: true,
+        splits: {
+          include: {
+            user: { select: userSelect },
+          },
+        },
+      },
+    });
+
+    if (!expense) {
+      throw new NotFoundException("Expense not found");
+    }
+
+    return expense;
+  }
+
+  async updateExpense(id: string, dto: UpdateExpenseDto, userId: string) {
+    const expense = await this.db.expense.findUnique({ where: { id } });
+
+    if (!expense) {
+      throw new NotFoundException("Expense not found");
+    }
+
+    if (expense.paidById !== userId) {
+      throw new ForbiddenException("Only the payer can edit this expense");
+    }
+
+    const updateData: any = {};
+    if (dto.amount !== undefined) updateData.amount = dto.amount;
+    if (dto.description !== undefined) {
+      updateData.description = dto.description;
+      updateData.title = dto.description;
+    }
+    if (dto.category !== undefined) updateData.category = dto.category;
+    if (dto.type !== undefined) updateData.type = dto.type;
+    if (dto.date !== undefined) updateData.date = dto.date;
+    if (dto.receiptUrl !== undefined) updateData.receipt = dto.receiptUrl;
+
+    return this.db.expense.update({
+      where: { id },
+      data: updateData,
+      include: {
+        paidBy: { select: userSelect },
+        module: true,
+        splits: {
+          include: {
+            user: { select: userSelect },
+          },
+        },
+      },
+    });
+  }
+
+  async deleteExpense(id: string, userId: string) {
+    const expense = await this.db.expense.findUnique({ where: { id } });
+
+    if (!expense) {
+      throw new NotFoundException("Expense not found");
+    }
+
+    if (expense.paidById !== userId) {
+      throw new ForbiddenException("Only the payer can delete this expense");
+    }
+
+    await this.db.expense.delete({ where: { id } });
+    return { message: "Expense deleted successfully" };
+  }
+
+  // ==================== EXPENSE SPLITS ====================
+
+  async markSplitPaid(id: string, userId: string) {
+    const split = await this.db.expenseSplit.findUnique({
+      where: { id },
+    });
+
+    if (!split) {
+      throw new NotFoundException("Expense split not found");
+    }
+
+    if (split.userId !== userId) {
+      throw new ForbiddenException("Only the split owner can mark it as paid");
+    }
+
+    return this.db.expenseSplit.update({
+      where: { id },
+      data: {
+        isPaid: true,
+        paidAt: new Date(),
+      },
+    });
+  }
+
+  // ==================== BUDGETS ====================
+
+  async createBudget(dto: CreateBudgetDto, userId: string) {
+    return this.db.budget.create({
+      data: {
+        name: `${dto.category} Budget`,
+        amount: dto.monthlyLimit,
+        category: dto.category,
+        period: "monthly",
+        userId,
+      },
+    });
+  }
+
+  async getBudgets(moduleId: string, month?: number, year?: number) {
+    // Get all users in the module
+    const moduleUsers = await this.db.user.findMany({
+      where: {
+        room: {
+          module: { id: moduleId },
+        },
+      },
+      select: { id: true },
+    });
+
+    const userIds = moduleUsers.map((u) => u.id);
+
+    const budgets = await this.db.budget.findMany({
+      where: {
+        userId: { in: userIds },
+      },
+      include: {
+        user: { select: userSelect },
+      },
+    });
+
+    // Calculate spending for each budget category
+    const now = new Date();
+    const targetMonth = month ?? now.getMonth() + 1;
+    const targetYear = year ?? now.getFullYear();
+    const startOfMonth = new Date(targetYear, targetMonth - 1, 1);
+    const endOfMonth = new Date(targetYear, targetMonth, 0, 23, 59, 59);
+
+    const budgetsWithSpending = await Promise.all(
+      budgets.map(async (budget) => {
+        const spending = await this.db.expense.aggregate({
+          where: {
+            paidById: budget.userId,
+            category: budget.category,
+            date: {
+              gte: startOfMonth,
+              lte: endOfMonth,
+            },
+          },
+          _sum: { amount: true },
+        });
+
+        const spent = spending._sum.amount ?? 0;
+
+        return {
+          ...budget,
+          spent,
+          remaining: budget.amount - spent,
+          percentUsed: budget.amount > 0 ? (spent / budget.amount) * 100 : 0,
+        };
+      }),
+    );
+
+    return budgetsWithSpending;
+  }
+
+  async updateBudget(id: string, dto: UpdateBudgetDto) {
+    const budget = await this.db.budget.findUnique({ where: { id } });
+
+    if (!budget) {
+      throw new NotFoundException("Budget not found");
+    }
+
+    return this.db.budget.update({
+      where: { id },
+      data: {
+        amount: dto.monthlyLimit,
+      },
+    });
+  }
+
+  async deleteBudget(id: string) {
+    const budget = await this.db.budget.findUnique({ where: { id } });
+
+    if (!budget) {
+      throw new NotFoundException("Budget not found");
+    }
+
+    await this.db.budget.delete({ where: { id } });
+    return { message: "Budget deleted successfully" };
+  }
+
+  // ==================== SETTLEMENTS ====================
+
+  async createSettlement(dto: CreateSettlementDto, userId: string) {
+    return this.db.settlement.create({
+      data: {
+        fromUserId: dto.fromUserId,
+        toUserId: dto.toUserId,
+        amount: dto.amount,
+        description: dto.notes,
+        moduleId: dto.moduleId,
+      },
+      include: {
+        fromUser: { select: userSelect },
+        toUser: { select: userSelect },
+      },
+    });
+  }
+
+  async getSettlements(moduleId: string, isSettled?: boolean) {
+    const where: any = { moduleId };
+    if (isSettled !== undefined) {
+      where.isSettled = isSettled;
+    }
+
+    return this.db.settlement.findMany({
+      where,
+      include: {
+        fromUser: { select: userSelect },
+        toUser: { select: userSelect },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  async markSettlementPaid(
+    id: string,
+    dto: MarkSettlementPaidDto,
+    userId: string,
+  ) {
+    const settlement = await this.db.settlement.findUnique({ where: { id } });
+
+    if (!settlement) {
+      throw new NotFoundException("Settlement not found");
+    }
+
+    return this.db.settlement.update({
+      where: { id },
+      data: {
+        isSettled: dto.isPaid,
+        settledAt: dto.isPaid ? new Date() : null,
+      },
+      include: {
+        fromUser: { select: userSelect },
+        toUser: { select: userSelect },
+      },
+    });
+  }
+
+  // ==================== BALANCES ====================
+
+  async calculateBalances(query: BalanceQueryDto) {
+    const { moduleId, startDate, endDate } = query;
+
+    // Get all shared expenses in the module
+    const expenses = await this.db.expense.findMany({
+      where: {
+        moduleId,
+        type: "SHARED",
+        date: {
+          gte: startDate,
+          lte: endDate,
+        },
+      },
+      include: {
+        paidBy: { select: userSelect },
+        splits: {
+          include: {
+            user: { select: userSelect },
+          },
+        },
+      },
+    });
+
+    // Calculate balances
+    const balances: Record<string, { user: any; paid: number; owes: number }> =
+      {};
+
+    expenses.forEach((expense) => {
+      const payerId = expense.paidById;
+
+      if (!balances[payerId]) {
+        balances[payerId] = { user: expense.paidBy, paid: 0, owes: 0 };
+      }
+      balances[payerId].paid += expense.amount;
+
+      expense.splits.forEach((split) => {
+        if (!balances[split.userId]) {
+          balances[split.userId] = { user: split.user, paid: 0, owes: 0 };
+        }
+        if (!split.isPaid) {
+          balances[split.userId].owes += split.amount;
+        }
+      });
+    });
+
+    // Calculate net balance for each user
+    const userBalances = Object.values(balances).map((b) => ({
+      ...b,
+      netBalance: b.paid - b.owes,
+    }));
+
+    return {
+      balances: userBalances,
+      totalExpenses: expenses.reduce((sum, e) => sum + e.amount, 0),
+      expenseCount: expenses.length,
+    };
+  }
+
+  async suggestSettlements(moduleId: string) {
+    const balanceData = await this.calculateBalances({ moduleId });
+    const balances = balanceData.balances;
+
+    // Simple debt simplification algorithm
+    const debtors = balances
+      .filter((b) => b.netBalance < 0)
+      .sort((a, b) => a.netBalance - b.netBalance);
+    const creditors = balances
+      .filter((b) => b.netBalance > 0)
+      .sort((a, b) => b.netBalance - a.netBalance);
+
+    const settlements: Array<{
+      from: any;
+      to: any;
+      amount: number;
+    }> = [];
+
+    let i = 0;
+    let j = 0;
+
+    while (i < debtors.length && j < creditors.length) {
+      const debtor = debtors[i];
+      const creditor = creditors[j];
+      const debtAmount = Math.abs(debtor.netBalance);
+      const creditAmount = creditor.netBalance;
+
+      const settlementAmount = Math.min(debtAmount, creditAmount);
+
+      if (settlementAmount > 0.01) {
+        settlements.push({
+          from: debtor.user,
+          to: creditor.user,
+          amount: Math.round(settlementAmount * 100) / 100,
+        });
+      }
+
+      debtor.netBalance += settlementAmount;
+      creditor.netBalance -= settlementAmount;
+
+      if (Math.abs(debtor.netBalance) < 0.01) i++;
+      if (Math.abs(creditor.netBalance) < 0.01) j++;
+    }
+
+    return settlements;
+  }
+
+  // ==================== STATS ====================
+
+  async getFinanceStats(moduleId: string, month?: number, year?: number) {
+    const now = new Date();
+    const targetMonth = month ?? now.getMonth() + 1;
+    const targetYear = year ?? now.getFullYear();
+    const startOfMonth = new Date(targetYear, targetMonth - 1, 1);
+    const endOfMonth = new Date(targetYear, targetMonth, 0, 23, 59, 59);
+
+    const expenses = await this.db.expense.findMany({
+      where: {
+        moduleId,
+        date: {
+          gte: startOfMonth,
+          lte: endOfMonth,
+        },
+      },
+      include: {
+        paidBy: { select: userSelect },
+      },
+    });
+
+    const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
+    const sharedExpenses = expenses
+      .filter((e) => e.type === "SHARED")
+      .reduce((sum, e) => sum + e.amount, 0);
+    const personalExpenses = expenses
+      .filter((e) => e.type === "PERSONAL")
+      .reduce((sum, e) => sum + e.amount, 0);
+
+    // Group by category
+    const byCategory = expenses.reduce(
+      (acc, e) => {
+        if (!acc[e.category]) {
+          acc[e.category] = { category: e.category, amount: 0, count: 0 };
+        }
+        acc[e.category].amount += e.amount;
+        acc[e.category].count += 1;
+        return acc;
+      },
+      {} as Record<string, { category: string; amount: number; count: number }>,
+    );
+
+    // Group by user
+    const byUser = expenses.reduce(
+      (acc, e) => {
+        if (!acc[e.paidById]) {
+          acc[e.paidById] = { user: e.paidBy, amount: 0, count: 0 };
+        }
+        acc[e.paidById].amount += e.amount;
+        acc[e.paidById].count += 1;
+        return acc;
+      },
+      {} as Record<string, { user: any; amount: number; count: number }>,
+    );
+
+    return {
+      totalExpenses,
+      sharedExpenses,
+      personalExpenses,
+      expenseCount: expenses.length,
+      byCategory: Object.values(byCategory),
+      byUser: Object.values(byUser),
+      period: {
+        month: targetMonth,
+        year: targetYear,
+      },
+    };
+  }
+}
