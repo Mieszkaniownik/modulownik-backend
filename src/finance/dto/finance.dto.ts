@@ -11,8 +11,6 @@ import {
   Min,
 } from "class-validator";
 
-// ==================== EXPENSE DTOs ====================
-
 export enum ExpenseCategory {
   RENT = "RENT",
   UTILITIES = "UTILITIES",
@@ -109,8 +107,6 @@ export class UpdateExpenseDto {
   receiptUrl?: string;
 }
 
-// ==================== BUDGET DTOs ====================
-
 export class CreateBudgetDto {
   @IsString()
   moduleId: string;
@@ -137,8 +133,6 @@ export class UpdateBudgetDto {
   @IsOptional()
   monthlyLimit?: number;
 }
-
-// ==================== SETTLEMENT DTOs ====================
 
 export class CreateSettlementDto {
   @IsString()
@@ -167,8 +161,6 @@ export class MarkSettlementPaidDto {
   @IsOptional()
   paymentMethod?: string;
 }
-
-// ==================== QUERY DTOs ====================
 
 export class ExpenseQueryDto {
   @IsString()

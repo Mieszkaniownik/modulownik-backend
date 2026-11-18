@@ -41,7 +41,6 @@ export class EventsService {
       include: this.getEventInclude(),
     });
 
-    // Award points
     await this.awardPoints(creatorId, "EVENT_CREATED", 15);
 
     return event;
@@ -55,7 +54,6 @@ export class EventsService {
       where.scope = query.scope;
     }
 
-    // Location filters
     if (query.moduleId) {
       where.moduleId = query.moduleId;
     } else if (query.floorId) {
@@ -66,7 +64,6 @@ export class EventsService {
       where.campusId = query.campusId;
     }
 
-    // Date filters
     if (query.upcoming) {
       where.startTime = { gte: new Date() };
     } else if (query.startDate || query.endDate) {
@@ -164,7 +161,6 @@ export class EventsService {
     return { success: true };
   }
 
-  // ==================== ATTENDANCE ====================
   async updateAttendeeStatus(
     eventId: string,
     userId: string,
@@ -179,7 +175,6 @@ export class EventsService {
       throw new NotFoundException("Event not found");
     }
 
-    // Check capacity for "GOING" status
     if (
       dto.status === "GOING" &&
       event.maxAttendees &&
@@ -229,7 +224,6 @@ export class EventsService {
       },
     });
 
-    // Award points for attending
     if (dto.status === "GOING") {
       await this.awardPoints(userId, "EVENT_ATTENDED", 5);
     }
@@ -263,7 +257,6 @@ export class EventsService {
     });
   }
 
-  // ==================== HELPERS ====================
   private getEventInclude() {
     return {
       creator: {

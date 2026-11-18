@@ -46,7 +46,6 @@ import { UserModule } from "./user/user.module";
     FinanceModule,
     InvoiceModule,
     UploadModule,
-    // Community modules
     ServicesModule,
     FoodSharingModule,
     IssuesModule,

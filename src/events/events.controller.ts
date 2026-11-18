@@ -74,7 +74,6 @@ export class EventsController {
     );
   }
 
-  // ==================== ATTENDANCE ====================
   @UseGuards(JwtAuthGuard)
   @Post(":id/attend")
   async updateAttendeeStatus(

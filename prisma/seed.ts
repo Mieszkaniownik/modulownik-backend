@@ -33,10 +33,8 @@ const prisma = new PrismaClient();
 async function main() {
   console.log("🌱 Starting seed...");
 
-  // Clean up existing data in reverse order of dependencies
   console.log("🧹 Cleaning up existing data...");
 
-  // Clean up community module data first
   await prisma.alertVerification.deleteMany();
   await prisma.localAlert.deleteMany();
   await prisma.groupEventAttendee.deleteMany();
@@ -56,7 +54,6 @@ async function main() {
   await prisma.serviceListing.deleteMany();
   await prisma.serviceProvider.deleteMany();
 
-  // Clean up new module space data first
   await prisma.invoicePayment.deleteMany();
   await prisma.invoiceItem.deleteMany();
   await prisma.invoice.deleteMany();
@@ -73,7 +70,6 @@ async function main() {
   await prisma.choreAssignment.deleteMany();
   await prisma.chore.deleteMany();
 
-  // Clean up existing data
   await prisma.pointLog.deleteMany();
   await prisma.notification.deleteMany();
   await prisma.report.deleteMany();
@@ -95,7 +91,6 @@ async function main() {
 
   const password = await hash("password123", 10);
 
-  // ==================== CREATE CAMPUS ====================
   console.log("🏫 Creating campuses...");
 
   const campusA = await prisma.campus.create({
@@ -117,7 +112,6 @@ async function main() {
     },
   });
 
-  // ==================== CREATE DORMS ====================
   console.log("🏠 Creating dorms...");
 
   const dormT19 = await prisma.dorm.create({
@@ -153,7 +147,6 @@ async function main() {
     },
   });
 
-  // ==================== CREATE FLOORS ====================
   console.log("🪜 Creating floors...");
 
   const floorsT19: Awaited<ReturnType<typeof prisma.floor.create>>[] = [];
@@ -190,7 +183,6 @@ async function main() {
     floorsT3.push(floor);
   }
 
-  // ==================== CREATE MODULES ====================
   console.log("📦 Creating modules...");
 
   const moduleA = await prisma.module.create({
@@ -223,7 +215,6 @@ async function main() {
     },
   });
 
-  // ==================== CREATE ROOMS ====================
   console.log("🚪 Creating rooms...");
 
   const rooms: Awaited<ReturnType<typeof prisma.room.create>>[] = [];
@@ -250,7 +241,6 @@ async function main() {
     rooms.push(room);
   }
 
-  // ==================== CREATE USERS ====================
   console.log("👤 Creating users...");
 
   const adminUser = await prisma.user.create({
@@ -350,7 +340,6 @@ async function main() {
     },
   });
 
-  // ==================== CREATE POSTS ====================
   console.log("📝 Creating posts...");
 
   const post1 = await prisma.post.create({
@@ -516,12 +505,10 @@ async function main() {
     },
   });
 
-  // ==================== CREATE COMMENTS ====================
   console.log("💬 Creating comments...");
 
   await prisma.comment.createMany({
     data: [
-      // Comments on post1 (Welcome)
       {
         content: "Thanks for the warm welcome! Excited to be here 🎉",
         authorId: user1.id,
@@ -532,7 +519,6 @@ async function main() {
         authorId: user4.id,
         postId: post1.id,
       },
-      // Comments on post2 (Water outage)
       {
         content: "Thanks for the heads up! Will fill some bottles tonight.",
         authorId: user1.id,
@@ -548,7 +534,6 @@ async function main() {
         authorId: adminUser.id,
         postId: post2.id,
       },
-      // Comments on post3 (Study buddy)
       {
         content: "I can help with DP! I got an A last semester. DM me!",
         authorId: user3.id,
@@ -559,7 +544,6 @@ async function main() {
         authorId: user4.id,
         postId: post3.id,
       },
-      // Comments on post4 (Movie night)
       {
         content: "I'll bring some chips! 🍿",
         authorId: user1.id,
@@ -575,7 +559,6 @@ async function main() {
         authorId: user2.id,
         postId: post4.id,
       },
-      // Comments on post5 (Lost bottle)
       {
         content: "I think I saw one in the laundry room!",
         authorId: user2.id,
@@ -586,7 +569,6 @@ async function main() {
         authorId: user4.id,
         postId: post5.id,
       },
-      // Comments on post7 (Basketball)
       {
         content: "I'm in! Saturday afternoon works?",
         authorId: user1.id,
@@ -602,7 +584,6 @@ async function main() {
         authorId: user3.id,
         postId: post7.id,
       },
-      // Comments on post8 (WiFi)
       {
         content: "Same here! Room 302, super slow since yesterday.",
         authorId: user2.id,
@@ -613,7 +594,6 @@ async function main() {
         authorId: user1.id,
         postId: post8.id,
       },
-      // Comments on post11 (Cooking club)
       {
         content: "Love this idea! I can make a mean carbonara 🍝",
         authorId: user1.id,
@@ -632,54 +612,42 @@ async function main() {
     ],
   });
 
-  // ==================== CREATE REACTIONS ====================
   console.log("👍 Creating reactions...");
 
   await prisma.reaction.createMany({
     data: [
-      // Reactions on post1 (Welcome)
       { emoji: "👍", userId: user1.id, postId: post1.id },
       { emoji: "❤️", userId: user2.id, postId: post1.id },
       { emoji: "🎉", userId: user3.id, postId: post1.id },
       { emoji: "🎉", userId: user4.id, postId: post1.id },
       { emoji: "👍", userId: user5.id, postId: post1.id },
-      // Reactions on post2 (Water outage)
       { emoji: "⚠️", userId: user1.id, postId: post2.id },
       { emoji: "👍", userId: user3.id, postId: post2.id },
-      // Reactions on post3 (Study buddy)
       { emoji: "👍", userId: user2.id, postId: post3.id },
       { emoji: "💪", userId: user4.id, postId: post3.id },
-      // Reactions on post4 (Movie night)
       { emoji: "🎬", userId: user1.id, postId: post4.id },
       { emoji: "❤️", userId: user3.id, postId: post4.id },
       { emoji: "🎉", userId: user4.id, postId: post4.id },
       { emoji: "🍿", userId: user5.id, postId: post4.id },
-      // Reactions on post5 (Lost bottle)
       { emoji: "👀", userId: user2.id, postId: post5.id },
       { emoji: "🙏", userId: user1.id, postId: post5.id },
-      // Reactions on post6 (Elevator)
       { emoji: "😢", userId: user4.id, postId: post6.id },
       { emoji: "👍", userId: user2.id, postId: post6.id },
-      // Reactions on post7 (Basketball)
       { emoji: "🏀", userId: user1.id, postId: post7.id },
       { emoji: "💪", userId: user2.id, postId: post7.id },
       { emoji: "🏀", userId: user5.id, postId: post7.id },
-      // Reactions on post9 (Found keys)
       { emoji: "👏", userId: user1.id, postId: post9.id },
       { emoji: "❤️", userId: user4.id, postId: post9.id },
-      // Reactions on post11 (Cooking club)
       { emoji: "🍳", userId: user1.id, postId: post11.id },
       { emoji: "❤️", userId: user3.id, postId: post11.id },
       { emoji: "🎉", userId: user4.id, postId: post11.id },
       { emoji: "👨‍🍳", userId: user5.id, postId: post11.id },
-      // Reactions on post12 (Campus shuttle)
       { emoji: "🎉", userId: user1.id, postId: post12.id },
       { emoji: "👍", userId: user2.id, postId: post12.id },
       { emoji: "🚌", userId: user3.id, postId: post12.id },
     ],
   });
 
-  // ==================== CREATE EVENTS ====================
   console.log("📅 Creating events...");
 
   const now = new Date();
@@ -827,7 +795,6 @@ async function main() {
     },
   });
 
-  // Past event for history
   const event9 = await prisma.event.create({
     data: {
       title: "Welcome Week BBQ 🍖",
@@ -861,7 +828,6 @@ async function main() {
     },
   });
 
-  // Event attendees
   await prisma.eventAttendee.createMany({
     data: [
       { userId: user1.id, eventId: event1.id, status: AttendeeStatus.GOING },
@@ -889,7 +855,6 @@ async function main() {
       { userId: user5.id, eventId: event7.id, status: AttendeeStatus.GOING },
       { userId: user1.id, eventId: event8.id, status: AttendeeStatus.GOING },
       { userId: user2.id, eventId: event8.id, status: AttendeeStatus.GOING },
-      // Past event attendees
       { userId: user1.id, eventId: event9.id, status: AttendeeStatus.GOING },
       { userId: user2.id, eventId: event9.id, status: AttendeeStatus.GOING },
       { userId: user3.id, eventId: event9.id, status: AttendeeStatus.GOING },
@@ -910,7 +875,6 @@ async function main() {
     ],
   });
 
-  // ==================== CREATE MARKETPLACE ====================
   console.log("🛒 Creating marketplace items...");
 
   await prisma.marketItem.createMany({
@@ -1072,7 +1036,6 @@ async function main() {
     ],
   });
 
-  // ==================== CREATE CHATS ====================
   console.log("💭 Creating chats...");
 
   const chat1 = await prisma.chat.create({
@@ -1117,7 +1080,6 @@ async function main() {
     ],
   });
 
-  // Study group chat
   const chat2 = await prisma.chat.create({
     data: { name: "Algorithms Study Group", isGroup: true },
   });
@@ -1149,7 +1111,6 @@ async function main() {
     ],
   });
 
-  // Direct message chat
   const chat3 = await prisma.chat.create({
     data: { isGroup: false },
   });
@@ -1175,7 +1136,6 @@ async function main() {
     ],
   });
 
-  // Cooking club chat
   const chat4 = await prisma.chat.create({
     data: { name: "Cooking Club 👨‍🍳", isGroup: true },
   });
@@ -1212,12 +1172,10 @@ async function main() {
     ],
   });
 
-  // ==================== CREATE POINT LOGS ====================
   console.log("⭐ Creating point logs...");
 
   await prisma.pointLog.createMany({
     data: [
-      // User 1 (Jan) - 250 points
       { points: 10, action: PointAction.POST_CREATED, userId: user1.id },
       { points: 10, action: PointAction.POST_CREATED, userId: user1.id },
       { points: 10, action: PointAction.POST_CREATED, userId: user1.id },
@@ -1233,7 +1191,6 @@ async function main() {
       { points: 50, action: PointAction.DAILY_LOGIN, userId: user1.id },
       { points: 50, action: PointAction.PROFILE_COMPLETED, userId: user1.id },
 
-      // User 2 (Anna) - 180 points
       { points: 10, action: PointAction.POST_CREATED, userId: user2.id },
       { points: 10, action: PointAction.POST_CREATED, userId: user2.id },
       { points: 10, action: PointAction.POST_CREATED, userId: user2.id },
@@ -1247,7 +1204,6 @@ async function main() {
       { points: 20, action: PointAction.ITEM_GIVEN, userId: user2.id },
       { points: 50, action: PointAction.PROFILE_COMPLETED, userId: user2.id },
 
-      // User 3 (Piotr) - 420 points (highest regular user)
       { points: 10, action: PointAction.POST_CREATED, userId: user3.id },
       { points: 10, action: PointAction.POST_CREATED, userId: user3.id },
       { points: 5, action: PointAction.COMMENT_ADDED, userId: user3.id },
@@ -1265,7 +1221,6 @@ async function main() {
       { points: 50, action: PointAction.PROFILE_COMPLETED, userId: user3.id },
       { points: 100, action: PointAction.HELPFUL_ANSWER, userId: user3.id },
 
-      // User 4 (Maria) - 75 points (new user)
       { points: 10, action: PointAction.POST_CREATED, userId: user4.id },
       { points: 5, action: PointAction.COMMENT_ADDED, userId: user4.id },
       { points: 5, action: PointAction.COMMENT_ADDED, userId: user4.id },
@@ -1273,13 +1228,11 @@ async function main() {
       { points: 20, action: PointAction.ITEM_SOLD, userId: user4.id },
       { points: 30, action: PointAction.PROFILE_COMPLETED, userId: user4.id },
 
-      // User 5 (Tomasz) - 50 points (unverified)
       { points: 5, action: PointAction.COMMENT_ADDED, userId: user5.id },
       { points: 5, action: PointAction.COMMENT_ADDED, userId: user5.id },
       { points: 20, action: PointAction.ITEM_SOLD, userId: user5.id },
       { points: 20, action: PointAction.DAILY_LOGIN, userId: user5.id },
 
-      // Admin
       { points: 100, action: PointAction.HELPFUL_ANSWER, userId: adminUser.id },
       { points: 100, action: PointAction.HELPFUL_ANSWER, userId: adminUser.id },
       { points: 100, action: PointAction.HELPFUL_ANSWER, userId: adminUser.id },
@@ -1296,7 +1249,6 @@ async function main() {
     ],
   });
 
-  // ==================== CREATE NOTIFICATIONS ====================
   console.log("🔔 Creating notifications...");
 
   await prisma.notification.createMany({
@@ -1374,15 +1326,12 @@ async function main() {
     ],
   });
 
-  // ==================== MODULE SPACE FEATURES ====================
   console.log("🏠 Creating module space data...");
 
-  // Date helpers
   const today = new Date();
   const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
-  // ==================== CHORES ====================
   console.log("🧹 Creating chores...");
 
   const chore1 = await prisma.chore.create({
@@ -1418,7 +1367,6 @@ async function main() {
     },
   });
 
-  // Chore Assignments (with required startDate)
   await prisma.choreAssignment.createMany({
     data: [
       { choreId: chore1.id, userId: user1.id, order: 0, startDate: today },
@@ -1429,7 +1377,6 @@ async function main() {
     ],
   });
 
-  // Chore Logs
   await prisma.choreLog.createMany({
     data: [
       {
@@ -1450,7 +1397,6 @@ async function main() {
     ],
   });
 
-  // Module Messages
   await prisma.moduleMessage.createMany({
     data: [
       {
@@ -1469,7 +1415,6 @@ async function main() {
     ],
   });
 
-  // ==================== SHOPPING ====================
   console.log("🛒 Creating shopping lists...");
 
   const shoppingList1 = await prisma.shoppingList.create({
@@ -1479,7 +1424,6 @@ async function main() {
     },
   });
 
-  // Shopping Items (without category and notes which don't exist in schema)
   await prisma.shoppingItem.createMany({
     data: [
       {
@@ -1520,7 +1464,6 @@ async function main() {
     ],
   });
 
-  // Shopping Rotation (uses shoppingListId, not moduleId)
   await prisma.shoppingRotation.createMany({
     data: [
       {
@@ -1544,7 +1487,6 @@ async function main() {
     ],
   });
 
-  // Shopping Purchases (uses userId not purchasedById, has itemCount not notes)
   await prisma.shoppingPurchase.create({
     data: {
       shoppingListId: shoppingList1.id,
@@ -1554,7 +1496,6 @@ async function main() {
     },
   });
 
-  // ==================== FINANCE ====================
   console.log("💰 Creating expenses and finance data...");
 
   const expense1 = await prisma.expense.create({
@@ -1581,7 +1522,6 @@ async function main() {
     },
   });
 
-  // Expense Splits (without percentage field)
   const splitAmount1 = expense1.amount / 3;
   const splitAmount2 = expense2.amount / 3;
 
@@ -1626,7 +1566,6 @@ async function main() {
     ],
   });
 
-  // Budgets (per user, has name/amount/period instead of moduleId/monthlyLimit/month/year)
   await prisma.budget.createMany({
     data: [
       {
@@ -1646,7 +1585,6 @@ async function main() {
     ],
   });
 
-  // Settlements (has description not notes, isSettled not isPaid)
   await prisma.settlement.createMany({
     data: [
       {
@@ -1669,7 +1607,6 @@ async function main() {
     ],
   });
 
-  // ==================== INVOICES ====================
   console.log("📄 Creating invoices...");
 
   const invoice1 = await prisma.invoice.create({
@@ -1696,7 +1633,6 @@ async function main() {
     },
   });
 
-  // Invoice Items (has amount not unitPrice/totalPrice)
   await prisma.invoiceItem.createMany({
     data: [
       {
@@ -1726,7 +1662,6 @@ async function main() {
     ],
   });
 
-  // Invoice Payments (has userId not paidById)
   await prisma.invoicePayment.createMany({
     data: [
       {
@@ -1739,7 +1674,6 @@ async function main() {
     ],
   });
 
-  // ==================== SERVICES (3.2) ====================
   console.log("🔧 Creating service providers and listings...");
 
   const provider1 = await prisma.serviceProvider.create({
@@ -1795,7 +1729,6 @@ async function main() {
     },
   });
 
-  // Service Listings
   const service1 = await prisma.serviceListing.create({
     data: {
       title: "Programming Tutoring - Python & Java",
@@ -1878,7 +1811,6 @@ async function main() {
     },
   });
 
-  // Service Bookings
   const booking1 = await prisma.serviceBooking.create({
     data: {
       serviceId: service1.id,
@@ -1905,7 +1837,6 @@ async function main() {
     },
   });
 
-  // Service Reviews
   await prisma.serviceReview.create({
     data: {
       bookingId: booking1.id,
@@ -1916,7 +1847,6 @@ async function main() {
     },
   });
 
-  // ==================== FOOD SHARING (3.3) ====================
   console.log("🍕 Creating food sharing listings...");
 
   await prisma.foodListing.createMany({
@@ -2019,7 +1949,6 @@ async function main() {
     ],
   });
 
-  // ==================== ISSUES (3.5) ====================
   console.log("🚨 Creating reported issues...");
 
   const issue1 = await prisma.issue.create({
@@ -2116,7 +2045,6 @@ async function main() {
     },
   });
 
-  // Issue Votes
   await prisma.issueVote.createMany({
     data: [
       { issueId: issue1.id, userId: user2.id },
@@ -2134,7 +2062,6 @@ async function main() {
     ],
   });
 
-  // Issue Comments
   await prisma.issueComment.createMany({
     data: [
       {
@@ -2173,10 +2100,8 @@ async function main() {
     ],
   });
 
-  // ==================== REVIEWS (3.6) ====================
   console.log("⭐ Creating location reviews and wishes...");
 
-  // Location Reviews
   await prisma.locationReview.createMany({
     data: [
       {
@@ -2237,7 +2162,6 @@ async function main() {
     ],
   });
 
-  // Location Wishes
   const wish1 = await prisma.locationWish.create({
     data: {
       targetType: ReviewTargetType.DORM,
@@ -2286,7 +2210,6 @@ async function main() {
     },
   });
 
-  // Wish Votes
   await prisma.wishVote.createMany({
     data: [
       { wishId: wish1.id, userId: user1.id },
@@ -2299,7 +2222,6 @@ async function main() {
     ],
   });
 
-  // ==================== GROUPS (3.7) ====================
   console.log("👥 Creating community groups...");
 
   const group1 = await prisma.communityGroup.create({
@@ -2376,33 +2298,26 @@ async function main() {
     },
   });
 
-  // Group Members
   await prisma.groupMember.createMany({
     data: [
-      // Gaming Club
       { groupId: group1.id, userId: user3.id, role: GroupRole.ADMIN },
       { groupId: group1.id, userId: user1.id, role: GroupRole.MEMBER },
       { groupId: group1.id, userId: user5.id, role: GroupRole.MEMBER },
-      // Fitness Buddies
       { groupId: group2.id, userId: user2.id, role: GroupRole.ADMIN },
       { groupId: group2.id, userId: user1.id, role: GroupRole.MEMBER },
       { groupId: group2.id, userId: user4.id, role: GroupRole.MEMBER },
-      // CS Study Group
       { groupId: group3.id, userId: user1.id, role: GroupRole.ADMIN },
       { groupId: group3.id, userId: user3.id, role: GroupRole.MODERATOR },
       { groupId: group3.id, userId: user4.id, role: GroupRole.MEMBER },
-      // Module A Residents
       { groupId: group4.id, userId: user1.id, role: GroupRole.ADMIN },
       { groupId: group4.id, userId: user2.id, role: GroupRole.MEMBER },
       { groupId: group4.id, userId: user3.id, role: GroupRole.MEMBER },
       { groupId: group4.id, userId: user4.id, role: GroupRole.MEMBER },
-      // Board Game Enthusiasts
       { groupId: group5.id, userId: user2.id, role: GroupRole.ADMIN },
       { groupId: group5.id, userId: user3.id, role: GroupRole.MEMBER },
     ],
   });
 
-  // Group Messages
   await prisma.groupMessage.createMany({
     data: [
       {
@@ -2457,7 +2372,6 @@ async function main() {
     ],
   });
 
-  // Group Events
   const groupEvent1 = await prisma.groupEvent.create({
     data: {
       groupId: group1.id,
@@ -2503,7 +2417,6 @@ async function main() {
     },
   });
 
-  // Group Event Attendees
   await prisma.groupEventAttendee.createMany({
     data: [
       {
@@ -2554,7 +2467,6 @@ async function main() {
     ],
   });
 
-  // ==================== LOCAL ALERTS (3.9) ====================
   console.log("⚠️ Creating local alerts...");
 
   const alert1 = await prisma.localAlert.create({
@@ -2637,7 +2549,6 @@ async function main() {
     },
   });
 
-  // Alert Verifications
   await prisma.alertVerification.createMany({
     data: [
       { alertId: alert1.id, userId: user2.id, isValid: true },
@@ -2650,12 +2561,10 @@ async function main() {
     ],
   });
 
-  // ==================== MORE NOTIFICATIONS ====================
   console.log("🔔 Creating more notifications...");
 
   await prisma.notification.createMany({
     data: [
-      // Food sharing notifications
       {
         type: NotificationType.SYSTEM,
         title: "Food Available!",
@@ -2671,7 +2580,6 @@ async function main() {
         userId: user3.id,
         isRead: true,
       },
-      // Issue notifications
       {
         type: NotificationType.SYSTEM,
         title: "Issue Update",
@@ -2686,7 +2594,6 @@ async function main() {
         userId: user1.id,
         isRead: false,
       },
-      // Group notifications
       {
         type: NotificationType.SYSTEM,
         title: "New Group Event",
@@ -2701,7 +2608,6 @@ async function main() {
         userId: user4.id,
         isRead: false,
       },
-      // Alert notifications
       {
         type: NotificationType.ANNOUNCEMENT,
         title: "Safety Alert",
@@ -2730,7 +2636,6 @@ async function main() {
         userId: user3.id,
         isRead: false,
       },
-      // Service notifications
       {
         type: NotificationType.SYSTEM,
         title: "Booking Confirmed",
@@ -2749,10 +2654,8 @@ async function main() {
     ],
   });
 
-  // ==================== MORE MODULES ====================
   console.log("📦 Creating additional modules...");
 
-  // Add more modules for T-19 floor 3
   const moduleC_T19 = await prisma.module.create({
     data: {
       name: "C",
@@ -2761,7 +2664,6 @@ async function main() {
     },
   });
 
-  // Add modules for other floors
   await prisma.module.createMany({
     data: [
       { name: "A", floorId: floorsT19[4].id },
@@ -2775,7 +2677,6 @@ async function main() {
     ],
   });
 
-  // Create rooms for new module
   for (let i = 21; i <= 25; i++) {
     await prisma.room.create({
       data: {

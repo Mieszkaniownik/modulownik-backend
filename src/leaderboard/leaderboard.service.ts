@@ -22,7 +22,6 @@ export class LeaderboardService {
   ) {
     const dateFilter = this.getDateFilter(period);
 
-    // Build the where clause based on scope
     const userWhere: Record<string, unknown> = {};
 
     if (scope !== "global" && scopeId) {
@@ -59,7 +58,6 @@ export class LeaderboardService {
     }
 
     if (period === "all") {
-      // Use total points from user
       const users = await this.database.user.findMany({
         where: userWhere,
         select: {
@@ -101,7 +99,6 @@ export class LeaderboardService {
       }));
     }
 
-    // For time-bounded periods, aggregate from point logs
     const pointLogs = await this.database.pointLog.groupBy({
       by: ["userId"],
       _sum: { points: true },

@@ -11,8 +11,6 @@ import {
   ValidateNested,
 } from "class-validator";
 
-// ==================== INVOICE ITEM DTOs ====================
-
 export class CreateInvoiceItemDto {
   @IsString()
   description: string;
@@ -41,8 +39,6 @@ export class UpdateInvoiceItemDto {
   @IsOptional()
   unitPrice?: number;
 }
-
-// ==================== INVOICE DTOs ====================
 
 export enum InvoiceStatus {
   DRAFT = "DRAFT",
@@ -98,8 +94,6 @@ export class UpdateInvoiceDto {
   status?: InvoiceStatus;
 }
 
-// ==================== INVOICE PAYMENT DTOs ====================
-
 export class CreateInvoicePaymentDto {
   @IsString()
   invoiceId: string;
@@ -121,8 +115,6 @@ export class CreateInvoicePaymentDto {
   transactionId?: string;
 }
 
-// ==================== QUERY DTOs ====================
-
 export class InvoiceQueryDto {
   @IsString()
   @IsOptional()
@@ -140,8 +132,6 @@ export class InvoiceQueryDto {
   @IsOptional()
   status?: InvoiceStatus;
 }
-
-// ==================== GENERATE FROM EXPENSES DTO ====================
 
 export class GenerateInvoiceFromExpensesDto {
   @IsString()

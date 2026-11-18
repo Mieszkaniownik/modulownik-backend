@@ -45,7 +45,6 @@ export class AlertsService {
     if (query.type) where.type = query.type;
     if (query.status) where.status = query.status;
 
-    // Only show non-expired alerts unless explicitly requested
     if (!query.includeExpired) {
       where.OR = [{ expiresAt: null }, { expiresAt: { gt: new Date() } }];
     }
@@ -61,7 +60,6 @@ export class AlertsService {
       include: this.getAlertInclude(),
     });
 
-    // Add verification stats
     const alertsWithStats = alerts.map((alert) => {
       const validCount = alert.verifications.filter((v) => v.isValid).length;
       const invalidCount = alert.verifications.filter((v) => !v.isValid).length;
@@ -173,7 +171,6 @@ export class AlertsService {
       });
     }
 
-    // Update alert status based on verifications
     await this.updateAlertStatusFromVerifications(alertId);
 
     return this.getAlertById(alertId);
@@ -212,7 +209,6 @@ export class AlertsService {
       include: this.getAlertInclude(),
     });
 
-    // Filter by distance (Haversine formula)
     return alerts
       .filter((alert) => {
         if (!alert.latitude || !alert.longitude) return false;
@@ -276,7 +272,6 @@ export class AlertsService {
     const validCount = verifications.filter((v) => v.isValid).length;
     const total = verifications.length;
 
-    // If 3+ verifications and 70%+ are valid, mark as VERIFIED
     let status: PrismaAlertStatus = PrismaAlertStatus.UNVERIFIED;
     if (total >= 3 && validCount / total >= 0.7) {
       status = PrismaAlertStatus.VERIFIED;

@@ -29,8 +29,6 @@ import { FinanceService } from "./finance.service";
 export class FinanceController {
   constructor(private readonly financeService: FinanceService) {}
 
-  // ==================== EXPENSES ====================
-
   @Post("expenses")
   createExpense(
     @Body() dto: CreateExpenseDto,
@@ -66,8 +64,6 @@ export class FinanceController {
     return this.financeService.deleteExpense(id, user.userId);
   }
 
-  // ==================== EXPENSE SPLITS ====================
-
   @Patch("splits/:id/paid")
   markSplitPaid(
     @Param("id") id: string,
@@ -75,8 +71,6 @@ export class FinanceController {
   ) {
     return this.financeService.markSplitPaid(id, user.userId);
   }
-
-  // ==================== BUDGETS ====================
 
   @Post("budgets")
   createBudget(
@@ -109,8 +103,6 @@ export class FinanceController {
     return this.financeService.deleteBudget(id);
   }
 
-  // ==================== SETTLEMENTS ====================
-
   @Post("settlements")
   createSettlement(
     @Body() dto: CreateSettlementDto,
@@ -139,8 +131,6 @@ export class FinanceController {
     return this.financeService.markSettlementPaid(id, dto, user.userId);
   }
 
-  // ==================== BALANCES ====================
-
   @Get("balances/:moduleId")
   calculateBalances(
     @Param("moduleId") moduleId: string,
@@ -157,8 +147,6 @@ export class FinanceController {
   suggestSettlements(@Param("moduleId") moduleId: string) {
     return this.financeService.suggestSettlements(moduleId);
   }
-
-  // ==================== STATS ====================
 
   @Get("stats/:moduleId")
   getFinanceStats(

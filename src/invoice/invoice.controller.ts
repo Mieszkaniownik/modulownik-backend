@@ -28,8 +28,6 @@ import { InvoiceService } from "./invoice.service";
 export class InvoiceController {
   constructor(private readonly invoiceService: InvoiceService) {}
 
-  // ==================== INVOICES ====================
-
   @Post()
   createInvoice(
     @Body() dto: CreateInvoiceDto,
@@ -81,8 +79,6 @@ export class InvoiceController {
     return this.invoiceService.deleteInvoice(id, user.userId);
   }
 
-  // ==================== INVOICE ITEMS ====================
-
   @Post(":id/items")
   addInvoiceItem(
     @Param("id") invoiceId: string,
@@ -109,8 +105,6 @@ export class InvoiceController {
     return this.invoiceService.deleteInvoiceItem(itemId, user.userId);
   }
 
-  // ==================== PAYMENTS ====================
-
   @Post("payments")
   recordPayment(
     @Body() dto: CreateInvoicePaymentDto,
@@ -124,8 +118,6 @@ export class InvoiceController {
     return this.invoiceService.getPayments(invoiceId);
   }
 
-  // ==================== GENERATE FROM EXPENSES ====================
-
   @Post("generate-from-expenses")
   generateFromExpenses(
     @Body() dto: GenerateInvoiceFromExpensesDto,
@@ -133,8 +125,6 @@ export class InvoiceController {
   ) {
     return this.invoiceService.generateFromExpenses(dto, user.userId);
   }
-
-  // ==================== STATS ====================
 
   @Get("stats/:moduleId")
   getInvoiceStats(@Param("moduleId") moduleId: string) {
