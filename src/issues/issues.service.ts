@@ -168,7 +168,6 @@ export class IssuesService {
       throw new NotFoundException("Issue not found");
     }
 
-    // Check if user is admin or author
     const user = await this.database.user.findUnique({
       where: { id: userId },
     });
@@ -200,7 +199,6 @@ export class IssuesService {
       throw new NotFoundException("Issue not found");
     }
 
-    // Check if already voted
     const existingVote = await this.database.issueVote.findUnique({
       where: {
         issueId_userId: { issueId, userId },
@@ -208,7 +206,6 @@ export class IssuesService {
     });
 
     if (existingVote) {
-      // Remove vote
       await this.database.issueVote.delete({
         where: { id: existingVote.id },
       });
@@ -221,7 +218,6 @@ export class IssuesService {
       return { voted: false, upvotes: issue.upvotes - 1 };
     }
 
-    // Add vote
     await this.database.issueVote.create({
       data: { issueId, userId },
     });

@@ -49,7 +49,6 @@ export class CreatePostDto {
   @IsString({ each: true })
   imageUrls?: string[];
 
-  // Location IDs based on scope
   @IsOptional()
   @IsString()
   campusId?: string;

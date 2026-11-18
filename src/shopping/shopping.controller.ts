@@ -29,8 +29,6 @@ import { ShoppingService } from "./shopping.service";
 export class ShoppingController {
   constructor(private readonly shoppingService: ShoppingService) {}
 
-  // ==================== SHOPPING LISTS ====================
-
   @Post("lists")
   createShoppingList(
     @Body() dto: CreateShoppingListDto,
@@ -66,8 +64,6 @@ export class ShoppingController {
     return this.shoppingService.deleteShoppingList(id, user.userId);
   }
 
-  // ==================== SHOPPING ITEMS ====================
-
   @Post("items")
   addShoppingItem(
     @Body() dto: CreateShoppingItemDto,
@@ -101,8 +97,6 @@ export class ShoppingController {
     return this.shoppingService.toggleItemPurchased(id, user.userId);
   }
 
-  // ==================== SHOPPING ROTATION ====================
-
   @Post("rotation")
   createShoppingRotation(
     @Body() dto: CreateShoppingRotationDto,
@@ -129,8 +123,6 @@ export class ShoppingController {
     return this.shoppingService.advanceShoppingRotation(moduleId);
   }
 
-  // ==================== SHOPPING PURCHASES ====================
-
   @Post("purchases")
   createShoppingPurchase(
     @Body() dto: CreateShoppingPurchaseDto,
@@ -154,8 +146,6 @@ export class ShoppingController {
       limit ? parseInt(limit) : 20,
     );
   }
-
-  // ==================== STATS ====================
 
   @Get("stats/:moduleId")
   getShoppingStats(@Param("moduleId") moduleId: string) {

@@ -21,8 +21,6 @@ import {
 export class ChoresService {
   constructor(private db: DatabaseService) {}
 
-  // ==================== CHORES ====================
-
   async createChore(dto: CreateChoreDto, userId: string) {
     const chore = await this.db.chore.create({
       data: {
@@ -54,7 +52,6 @@ export class ChoresService {
       },
     });
 
-    // If assignedUserIds provided, create assignments
     if (dto.assignedUserIds && dto.assignedUserIds.length > 0) {
       const now = new Date();
       await this.db.choreAssignment.createMany({
@@ -190,12 +187,9 @@ export class ChoresService {
     return { message: "Chore deleted successfully" };
   }
 
-  // ==================== ASSIGNMENTS ====================
-
   async assignChore(choreId: string, dto: AssignChoreDto) {
     const chore = await this.getChoreById(choreId);
 
-    // Get max order for this chore
     const maxOrder = await this.db.choreAssignment.aggregate({
       where: { choreId },
       _max: { order: true },
@@ -237,7 +231,6 @@ export class ChoresService {
     const currentIndex = assignments.findIndex((a) => a.isCurrently);
     const nextIndex = (currentIndex + 1) % assignments.length;
 
-    // Update all assignments
     await this.db.$transaction(
       assignments.map((a, i) =>
         this.db.choreAssignment.update({
@@ -249,8 +242,6 @@ export class ChoresService {
 
     return this.getChoreById(choreId);
   }
-
-  // ==================== CHORE LOGS ====================
 
   async logChore(choreId: string, userId: string, dto: LogChoreDto) {
     const chore = await this.getChoreById(choreId);
@@ -273,7 +264,6 @@ export class ChoresService {
       },
     });
 
-    // Award points if completed
     if (dto.status === ChoreStatus.COMPLETED) {
       await this.db.user.update({
         where: { id: userId },
@@ -288,7 +278,6 @@ export class ChoresService {
         },
       });
 
-      // Auto-rotate to next person
       await this.rotateChore(choreId);
     }
 
@@ -347,8 +336,6 @@ export class ChoresService {
 
     return stats;
   }
-
-  // ==================== MODULE MESSAGES ====================
 
   async createModuleMessage(dto: CreateModuleMessageDto, userId: string) {
     return this.db.moduleMessage.create({
@@ -413,7 +400,6 @@ export class ChoresService {
       orderBy: { createdAt: "desc" },
     });
 
-    // Hide author for anonymous messages
     return messages.map((m) => ({
       ...m,
       author: m.isAnonymous ? null : m.author,

@@ -21,8 +21,6 @@ import {
 export class ReviewsService {
   constructor(private database: DatabaseService) {}
 
-  // ============ LOCATION REVIEWS ============
-
   async createReview(userId: string, dto: CreateLocationReviewDto) {
     const existing = await this.database.locationReview.findFirst({
       where: {
@@ -163,8 +161,6 @@ export class ReviewsService {
       ratingDistribution,
     };
   }
-
-  // ============ LOCATION WISHES ============
 
   async createWish(userId: string, dto: CreateLocationWishDto) {
     return this.database.locationWish.create({

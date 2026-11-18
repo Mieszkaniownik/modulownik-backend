@@ -26,8 +26,6 @@ import { ReviewsService } from "./reviews.service";
 export class ReviewsController {
   constructor(private reviewsService: ReviewsService) {}
 
-  // ============ LOCATION REVIEWS ============
-
   @Post()
   @UseGuards(JwtAuthGuard)
   createReview(
@@ -82,8 +80,6 @@ export class ReviewsController {
   deleteReview(@CurrentUserId() userId: string, @Param("id") id: string) {
     return this.reviewsService.deleteReview(userId, id);
   }
-
-  // ============ LOCATION WISHES ============
 
   @Post("wishes")
   @UseGuards(JwtAuthGuard)

@@ -28,8 +28,6 @@ import {
 export class ChoresController {
   constructor(private readonly choresService: ChoresService) {}
 
-  // ==================== CHORES ====================
-
   @Post()
   createChore(
     @Body() dto: CreateChoreDto,
@@ -65,8 +63,6 @@ export class ChoresController {
     return this.choresService.deleteChore(id, user.userId);
   }
 
-  // ==================== ASSIGNMENTS ====================
-
   @Post(":id/assign")
   assignChore(@Param("id") id: string, @Body() dto: AssignChoreDto) {
     return this.choresService.assignChore(id, dto);
@@ -82,8 +78,6 @@ export class ChoresController {
     return this.choresService.rotateChore(id);
   }
 
-  // ==================== CHORE LOGS ====================
-
   @Post(":id/log")
   logChore(
     @Param("id") id: string,
@@ -98,8 +92,6 @@ export class ChoresController {
     return this.choresService.getChoreLogs(id, limit ? parseInt(limit) : 50);
   }
 
-  // ==================== STATS ====================
-
   @Get("stats/user/:userId")
   getUserChoreStats(
     @Param("userId") userId: string,
@@ -112,8 +104,6 @@ export class ChoresController {
   getModuleChoreStats(@Param("moduleId") moduleId: string) {
     return this.choresService.getModuleChoreStats(moduleId);
   }
-
-  // ==================== MODULE MESSAGES ====================
 
   @Post("messages")
   createModuleMessage(

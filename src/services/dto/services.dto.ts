@@ -32,7 +32,6 @@ export enum BookingStatus {
   CANCELLED = "CANCELLED",
 }
 
-// Provider DTOs
 export class CreateProviderDto {
   @IsString()
   bio: string;
@@ -67,7 +66,6 @@ export class UpdateProviderDto {
   isAvailable?: boolean;
 }
 
-// Service Listing DTOs
 export class CreateServiceListingDto {
   @IsString()
   title: string;
@@ -137,7 +135,6 @@ export class UpdateServiceListingDto {
   isActive?: boolean;
 }
 
-// Booking DTOs
 export class CreateBookingDto {
   @IsString()
   serviceId: string;
@@ -160,7 +157,6 @@ export class UpdateBookingStatusDto {
   status: BookingStatus;
 }
 
-// Review DTOs
 export class CreateServiceReviewDto {
   @IsString()
   bookingId: string;
@@ -175,7 +171,6 @@ export class CreateServiceReviewDto {
   comment?: string;
 }
 
-// Query DTOs
 export class ServiceQueryDto {
   @IsOptional()
   @IsEnum(ServiceCategory)

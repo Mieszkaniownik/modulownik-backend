@@ -17,7 +17,6 @@ import {
 export class LocationsService {
   constructor(private readonly database: DatabaseService) {}
 
-  // ==================== CAMPUS ====================
   async createCampus(dto: CreateCampusDto) {
     return this.database.campus.create({ data: dto });
   }
@@ -59,7 +58,6 @@ export class LocationsService {
     return campus;
   }
 
-  // ==================== DORM ====================
   async createDorm(dto: CreateDormDto) {
     const campus = await this.database.campus.findUnique({
       where: { id: dto.campusId },
@@ -104,7 +102,6 @@ export class LocationsService {
     return dorm;
   }
 
-  // ==================== FLOOR ====================
   async createFloor(dto: CreateFloorDto) {
     const dorm = await this.database.dorm.findUnique({
       where: { id: dto.dormId },
@@ -167,7 +164,6 @@ export class LocationsService {
     return floor;
   }
 
-  // ==================== MODULE ====================
   async createModule(dto: CreateModuleDto) {
     const floor = await this.database.floor.findUnique({
       where: { id: dto.floorId },
@@ -214,7 +210,6 @@ export class LocationsService {
     return module;
   }
 
-  // ==================== ROOM ====================
   async createRoom(dto: CreateRoomDto) {
     const module = await this.database.module.findUnique({
       where: { id: dto.moduleId },
@@ -268,7 +263,6 @@ export class LocationsService {
     return room;
   }
 
-  // ==================== USER ROOM ASSIGNMENT ====================
   async assignUserToRoom(userId: string, roomId: string) {
     const room = await this.database.room.findUnique({
       where: { id: roomId },
@@ -313,7 +307,6 @@ export class LocationsService {
     });
   }
 
-  // ==================== HIERARCHY HELPERS ====================
   async getFullHierarchy() {
     return this.database.campus.findMany({
       include: {

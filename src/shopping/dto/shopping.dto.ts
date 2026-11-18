@@ -8,8 +8,6 @@ import {
   Min,
 } from "class-validator";
 
-// ==================== SHOPPING LIST DTOs ====================
-
 export class CreateShoppingListDto {
   @IsString()
   moduleId: string;
@@ -35,8 +33,6 @@ export class UpdateShoppingListDto {
   @IsOptional()
   isActive?: boolean;
 }
-
-// ==================== SHOPPING ITEM DTOs ====================
 
 export class CreateShoppingItemDto {
   @IsString()
@@ -100,8 +96,6 @@ export class UpdateShoppingItemDto {
   isPurchased?: boolean;
 }
 
-// ==================== SHOPPING ROTATION DTOs ====================
-
 export class CreateShoppingRotationDto {
   @IsString()
   moduleId: string;
@@ -122,8 +116,6 @@ export class UpdateShoppingRotationDto {
   @Min(0)
   currentIndex?: number;
 }
-
-// ==================== SHOPPING PURCHASE DTOs ====================
 
 export class CreateShoppingPurchaseDto {
   @IsString()
@@ -146,8 +138,6 @@ export class CreateShoppingPurchaseDto {
   @IsOptional()
   itemIds?: string[];
 }
-
-// ==================== QUERY DTOs ====================
 
 export class ShoppingListQueryDto {
   @IsString()

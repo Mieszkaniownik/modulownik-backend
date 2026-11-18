@@ -65,7 +65,6 @@ export class PostsController {
     return this.postsService.deletePost(id, user.userId, user.isAdmin || false);
   }
 
-  // ==================== COMMENTS ====================
   @UseGuards(JwtAuthGuard)
   @Post("comments")
   async createComment(
@@ -88,7 +87,6 @@ export class PostsController {
     );
   }
 
-  // ==================== REACTIONS ====================
   @UseGuards(JwtAuthGuard)
   @Post("reactions")
   async toggleReaction(
