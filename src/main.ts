@@ -21,6 +21,15 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
 
+  if (configService.get<string>("NODE_ENV") === "production") {
+    const secret = configService.get<string>("JWT_SECRET");
+    if (!secret || secret.length < 32) {
+      throw new Error(
+        "JWT_SECRET must be set to a strong value (>= 32 chars) in production",
+      );
+    }
+  }
+
   app.useWebSocketAdapter(new SocketIoAdapter(app, configService));
 
   app.use(helmet());
