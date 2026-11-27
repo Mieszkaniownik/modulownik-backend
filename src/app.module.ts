@@ -1,6 +1,7 @@
 import { Module, ValidationPipe } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { APP_GUARD, APP_PIPE } from "@nestjs/core";
+import { ScheduleModule } from "@nestjs/schedule";
 import { ThrottlerModule } from "@nestjs/throttler";
 
 import { AdminModule } from "./admin/admin.module";
@@ -22,6 +23,7 @@ import { IssuesModule } from "./issues/issues.module";
 import { LeaderboardModule } from "./leaderboard/leaderboard.module";
 import { LocationsModule } from "./locations/locations.module";
 import { MailModule } from "./mail/mail.module";
+import { MaintenanceModule } from "./maintenance/maintenance.module";
 import { MarketplaceModule } from "./marketplace/marketplace.module";
 import { MembershipModule } from "./membership/membership.module";
 import { NotificationsModule } from "./notifications/notifications.module";
@@ -45,9 +47,11 @@ import { UserModule } from "./user/user.module";
         limit: 100,
       },
     ]),
+    ScheduleModule.forRoot(),
     DatabaseModule,
     MailModule,
     MembershipModule,
+    MaintenanceModule,
     AdminModule,
     BlocksModule,
     UserModule,

@@ -1,4 +1,10 @@
-import { existsSync, mkdirSync, statSync, unlinkSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  statSync,
+  unlinkSync,
+} from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { v4 as uuidv4 } from "uuid";
@@ -140,6 +146,42 @@ export class UploadService {
     }
     await this.db.upload.deleteMany({ where: { userId } });
     return uploads.length;
+  }
+
+  async cleanupOrphans(): Promise<{
+    deletedFiles: number;
+    deletedRecords: number;
+  }> {
+    const records = await this.db.upload.findMany({
+      select: { id: true, filename: true },
+    });
+    const known = new Set(records.map((record) => record.filename));
+
+    let deletedFiles = 0;
+    if (existsSync(this.uploadDir)) {
+      for (const entry of readdirSync(this.uploadDir)) {
+        if (entry === "tmp") {
+          continue;
+        }
+        const fullPath = join(this.uploadDir, entry);
+        if (statSync(fullPath).isDirectory() || known.has(entry)) {
+          continue;
+        }
+        this.safeUnlink(fullPath);
+        deletedFiles += 1;
+      }
+    }
+
+    const missing = records.filter(
+      (record) => !existsSync(join(this.uploadDir, record.filename)),
+    );
+    if (missing.length > 0) {
+      await this.db.upload.deleteMany({
+        where: { id: { in: missing.map((record) => record.id) } },
+      });
+    }
+
+    return { deletedFiles, deletedRecords: missing.length };
   }
 
   private async enforceQuota(userId: string): Promise<void> {
