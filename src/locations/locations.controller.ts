@@ -25,7 +25,6 @@ import { LocationsService } from "./locations.service";
 export class LocationsController {
   constructor(private locationsService: LocationsService) {}
 
-  // ==================== CAMPUS ====================
   @Public()
   @Get("campuses")
   async getAllCampuses() {
@@ -44,7 +43,6 @@ export class LocationsController {
     return this.locationsService.createCampus(dto);
   }
 
-  // ==================== DORM ====================
   @Public()
   @Get("dorms")
   async getAllDorms() {
@@ -69,7 +67,6 @@ export class LocationsController {
     return this.locationsService.createDorm(dto);
   }
 
-  // ==================== FLOOR ====================
   @Public()
   @Get("dorms/:dormId/floors")
   async getFloorsByDorm(@Param("dormId") dormId: string) {
@@ -88,7 +85,6 @@ export class LocationsController {
     return this.locationsService.createFloor(dto);
   }
 
-  // ==================== MODULE ====================
   @Public()
   @Get("modules/:id")
   async getModuleById(@Param("id") id: string) {
@@ -101,7 +97,6 @@ export class LocationsController {
     return this.locationsService.createModule(dto);
   }
 
-  // ==================== ROOM ====================
   @Public()
   @Get("rooms/:id")
   async getRoomById(@Param("id") id: string) {
@@ -114,7 +109,6 @@ export class LocationsController {
     return this.locationsService.createRoom(dto);
   }
 
-  // ==================== USER ROOM ASSIGNMENT ====================
   @UseGuards(JwtAuthGuard)
   @Patch("my-room")
   async assignMyRoom(
@@ -130,7 +124,6 @@ export class LocationsController {
     return this.locationsService.removeUserFromRoom(user.userId);
   }
 
-  // ==================== HIERARCHY ====================
   @Public()
   @Get("hierarchy")
   async getFullHierarchy() {

@@ -28,8 +28,6 @@ const userSelect = {
 export class ShoppingService {
   constructor(private readonly db: DatabaseService) {}
 
-  // ==================== SHOPPING LISTS ====================
-
   async createShoppingList(dto: CreateShoppingListDto, userId: string) {
     return this.db.shoppingList.create({
       data: {
@@ -132,8 +130,6 @@ export class ShoppingService {
     return { message: "Shopping list deleted successfully" };
   }
 
-  // ==================== SHOPPING ITEMS ====================
-
   async addShoppingItem(dto: CreateShoppingItemDto, userId: string) {
     return this.db.shoppingItem.create({
       data: {
@@ -223,15 +219,11 @@ export class ShoppingService {
     });
   }
 
-  // ==================== SHOPPING ROTATION ====================
-
   async createShoppingRotation(dto: CreateShoppingRotationDto, userId: string) {
-    // Get the shopping list for this module
     let shoppingList = await this.db.shoppingList.findFirst({
       where: { moduleId: dto.moduleId },
     });
 
-    // Create default shopping list if none exists
     if (!shoppingList) {
       shoppingList = await this.db.shoppingList.create({
         data: {
@@ -241,7 +233,6 @@ export class ShoppingService {
       });
     }
 
-    // Create rotation entries for each user
     const rotations = await Promise.all(
       dto.userIds.map((uid, index) =>
         this.db.shoppingRotation.create({
@@ -303,14 +294,11 @@ export class ShoppingService {
       throw new NotFoundException("Shopping list not found for this module");
     }
 
-    // Update rotation with new user order if provided
     if (dto.userIds && dto.userIds.length > 0) {
-      // Delete existing rotations
       await this.db.shoppingRotation.deleteMany({
         where: { shoppingListId: shoppingList.id },
       });
 
-      // Create new rotations
       await Promise.all(
         dto.userIds.map((uid, index) =>
           this.db.shoppingRotation.create({
@@ -348,7 +336,6 @@ export class ShoppingService {
     const currentIndex = rotations.findIndex((r) => r.isCurrentTurn);
     const nextIndex = (currentIndex + 1) % rotations.length;
 
-    // Update current to false
     if (currentIndex >= 0) {
       await this.db.shoppingRotation.update({
         where: { id: rotations[currentIndex].id },
@@ -356,7 +343,6 @@ export class ShoppingService {
       });
     }
 
-    // Update next to true
     await this.db.shoppingRotation.update({
       where: { id: rotations[nextIndex].id },
       data: { isCurrentTurn: true },
@@ -364,8 +350,6 @@ export class ShoppingService {
 
     return this.getShoppingRotation(moduleId);
   }
-
-  // ==================== SHOPPING PURCHASES ====================
 
   async createShoppingPurchase(dto: CreateShoppingPurchaseDto, userId: string) {
     const shoppingList = await this.db.shoppingList.findUnique({
@@ -376,11 +360,9 @@ export class ShoppingService {
       throw new NotFoundException("Shopping list not found");
     }
 
-    // Count items being purchased
     let itemCount = 0;
     if (dto.itemIds && dto.itemIds.length > 0) {
       itemCount = dto.itemIds.length;
-      // Mark items as purchased
       await this.db.shoppingItem.updateMany({
         where: { id: { in: dto.itemIds } },
         data: {
@@ -391,7 +373,6 @@ export class ShoppingService {
       });
     }
 
-    // Create the purchase
     const purchase = await this.db.shoppingPurchase.create({
       data: {
         shoppingListId: dto.shoppingListId,
@@ -408,11 +389,9 @@ export class ShoppingService {
       },
     });
 
-    // Advance rotation
     try {
       await this.advanceShoppingRotation(shoppingList.moduleId);
     } catch {
-      // Rotation might not exist
     }
 
     return purchase;
@@ -449,8 +428,6 @@ export class ShoppingService {
     });
   }
 
-  // ==================== STATS ====================
-
   async getShoppingStats(moduleId: string) {
     const lists = await this.db.shoppingList.findMany({
       where: { moduleId },
@@ -472,7 +449,6 @@ export class ShoppingService {
       0,
     );
 
-    // Get spending by user
     const purchases = await this.db.shoppingPurchase.findMany({
       where: {
         shoppingList: { moduleId },

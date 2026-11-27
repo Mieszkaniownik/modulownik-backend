@@ -47,13 +47,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       const userId = payload.sub;
       client.userId = userId;
 
-      // Track user's socket connections
       if (!this.userSockets.has(userId)) {
         this.userSockets.set(userId, new Set());
       }
       this.userSockets.get(userId)?.add(client.id);
 
-      // Join user's chat rooms
       const chats = await this.chatService.getUserChats(userId);
       for (const chat of chats) {
         void client.join(`chat:${chat.id}`);
@@ -87,7 +85,6 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     try {
       const message = await this.chatService.sendMessage(client.userId, dto);
 
-      // Broadcast to all participants in the chat room
       this.server.to(`chat:${dto.chatId}`).emit("newMessage", message);
 
       return { success: true, message };
@@ -122,7 +119,6 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       return;
     }
 
-    // Broadcast typing status to other participants
     client.to(`chat:${data.chatId}`).emit("userTyping", {
       userId: client.userId,
       chatId: data.chatId,
@@ -140,7 +136,6 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
 
     try {
-      // Verify user is participant
       await this.chatService.getChatById(data.chatId, client.userId);
       await client.join(`chat:${data.chatId}`);
       return { success: true };
@@ -149,7 +144,6 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
-  // Utility method to send notifications
   sendNotification(userId: string, notification: Record<string, unknown>) {
     const userSocketIds = this.userSockets.get(userId);
     if (userSocketIds) {
@@ -159,7 +153,6 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
-  // Check if user is online
   isUserOnline(userId: string): boolean {
     return this.userSockets.has(userId);
   }

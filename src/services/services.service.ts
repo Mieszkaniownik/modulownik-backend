@@ -21,8 +21,6 @@ import {
 export class ServicesService {
   constructor(private database: DatabaseService) {}
 
-  // ==================== PROVIDER METHODS ====================
-
   async createProvider(userId: string, dto: CreateProviderDto) {
     const existing = await this.database.serviceProvider.findUnique({
       where: { userId },
@@ -143,8 +141,6 @@ export class ServicesService {
       },
     });
   }
-
-  // ==================== SERVICE LISTING METHODS ====================
 
   async createServiceListing(userId: string, dto: CreateServiceListingDto) {
     const provider = await this.database.serviceProvider.findUnique({
@@ -335,8 +331,6 @@ export class ServicesService {
     return { success: true };
   }
 
-  // ==================== BOOKING METHODS ====================
-
   async createBooking(clientId: string, dto: CreateBookingDto) {
     const service = await this.database.serviceListing.findUnique({
       where: { id: dto.serviceId },
@@ -420,7 +414,6 @@ export class ServicesService {
       throw new NotFoundException("Booking not found");
     }
 
-    // Provider can confirm/complete, client can cancel
     const isProvider = booking.provider.userId === userId;
     const isClient = booking.clientId === userId;
 
@@ -428,7 +421,6 @@ export class ServicesService {
       throw new ForbiddenException("You are not part of this booking");
     }
 
-    // Validate status transitions
     if (
       dto.status === "CANCELLED" &&
       !isClient &&
@@ -460,8 +452,6 @@ export class ServicesService {
 
     return updated;
   }
-
-  // ==================== REVIEW METHODS ====================
 
   async createReview(userId: string, dto: CreateServiceReviewDto) {
     const booking = await this.database.serviceBooking.findUnique({
@@ -495,7 +485,6 @@ export class ServicesService {
       },
     });
 
-    // Update provider rating
     const reviews = await this.database.serviceReview.findMany({
       where: { providerId: booking.providerId },
     });

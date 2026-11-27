@@ -212,7 +212,6 @@ export class GroupsService {
     });
     if (!group) throw new NotFoundException("Group not found");
 
-    // For private groups, only members can see the member list
     if (group.isPrivate && userId) {
       const membership = await this.database.groupMember.findUnique({
         where: { groupId_userId: { groupId, userId } },
@@ -355,7 +354,6 @@ export class GroupsService {
     });
     if (!group) throw new NotFoundException("Group not found");
 
-    // For private groups, only members can see events
     if (group.isPrivate && userId) {
       const membership = await this.database.groupMember.findUnique({
         where: { groupId_userId: { groupId, userId } },

@@ -50,7 +50,6 @@ export class FoodSharingService {
     const limit = Number(query.limit) || 20;
     const where: any = {};
 
-    // Default to available items
     where.status = query.status || "AVAILABLE";
 
     if (query.category) {
@@ -76,7 +75,6 @@ export class FoodSharingService {
       ];
     }
 
-    // Filter expiring soon (within 24 hours)
     if (query.expiringSoon === "true") {
       const now = new Date();
       const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
@@ -85,7 +83,6 @@ export class FoodSharingService {
         lte: tomorrow,
       };
     } else {
-      // Don't show expired items by default
       where.expiresAt = { gte: new Date() };
     }
 
@@ -280,7 +277,6 @@ export class FoodSharingService {
       throw new NotFoundException("Food listing not found");
     }
 
-    // Both owner and reserver can cancel
     if (listing.ownerId !== userId && listing.reservedById !== userId) {
       throw new ForbiddenException(
         "You are not authorized to cancel this reservation",
@@ -339,7 +335,6 @@ export class FoodSharingService {
     return { success: true };
   }
 
-  // Get statistics about food waste prevented
   async getStats(campusId?: string, dormId?: string) {
     const where: any = { status: "TAKEN" };
 

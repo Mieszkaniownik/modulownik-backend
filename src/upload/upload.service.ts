@@ -8,7 +8,6 @@ export class UploadService {
   private readonly uploadDir = join(process.cwd(), "uploads");
 
   constructor() {
-    // Ensure uploads directory exists
     if (!existsSync(this.uploadDir)) {
       mkdirSync(this.uploadDir, { recursive: true });
     }

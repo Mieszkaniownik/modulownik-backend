@@ -18,7 +18,6 @@ export class UserService {
   constructor(private database: DatabaseService) {}
 
   async create(registerDto: RegisterDto): Promise<UserResponseDto> {
-    // Check if user already exists
     const existingUser = await this.database.user.findUnique({
       where: { email: registerDto.email },
     });
@@ -26,7 +25,6 @@ export class UserService {
       throw new ConflictException("User with this email already exists");
     }
 
-    // Check nickname uniqueness
     if (registerDto.nickname) {
       const existingNickname = await this.database.user.findUnique({
         where: { nickname: registerDto.nickname },
@@ -108,7 +106,6 @@ export class UserService {
       throw new NotFoundException(`User not found`);
     }
 
-    // Check permission: only self or admin can update
     const currentUser = await this.findByIdOrThrow(currentUserId);
     const isAdmin = currentUser.isAdmin;
     if (!isAdmin && currentUserId !== userId) {
@@ -117,7 +114,6 @@ export class UserService {
       );
     }
 
-    // Check nickname uniqueness if changing
     if (
       updateUserDto.nickname &&
       updateUserDto.nickname !== existingUser.nickname

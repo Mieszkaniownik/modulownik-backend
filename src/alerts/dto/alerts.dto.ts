@@ -6,7 +6,6 @@ import {
   IsString,
 } from "class-validator";
 
-// Match the actual Prisma enum values
 export enum AlertType {
   TICKET_CHECK = "TICKET_CHECK",
   PARKING_CHECK = "PARKING_CHECK",

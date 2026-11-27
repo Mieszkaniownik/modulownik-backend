@@ -52,7 +52,6 @@ export class OptionalJwtAuthGuard extends PassportAuthGuard("jwt") {
   }
 
   handleRequest<T>(_error: Error | null, user: T | false) {
-    // Return null if no user, don't throw error
     return user === false ? null : user;
   }
 }

@@ -28,8 +28,6 @@ import { GroupsService } from "./groups.service";
 export class GroupsController {
   constructor(private groupsService: GroupsService) {}
 
-  // ============ GROUPS ============
-
   @Post()
   @UseGuards(JwtAuthGuard)
   createGroup(@CurrentUserId() userId: string, @Body() dto: CreateGroupDto) {
@@ -74,8 +72,6 @@ export class GroupsController {
   ) {
     return this.groupsService.deleteGroup(userId, groupId);
   }
-
-  // ============ MEMBERSHIP ============
 
   @Post(":groupId/join")
   @UseGuards(JwtAuthGuard)
@@ -134,8 +130,6 @@ export class GroupsController {
     return this.groupsService.getMembers(userId, groupId);
   }
 
-  // ============ GROUP MESSAGES ============
-
   @Post(":groupId/messages")
   @UseGuards(JwtAuthGuard)
   postMessage(
@@ -165,8 +159,6 @@ export class GroupsController {
   ) {
     return this.groupsService.deleteMessage(userId, groupId, messageId);
   }
-
-  // ============ GROUP EVENTS ============
 
   @Post(":groupId/events")
   @UseGuards(JwtAuthGuard)

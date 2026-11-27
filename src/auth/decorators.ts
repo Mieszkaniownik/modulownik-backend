@@ -28,12 +28,10 @@ export const CurrentUser = createParamDecorator(
     const request = ctx.switchToHttp().getRequest<RequestWithUser>();
     const user = request.user;
 
-    // Handle case where user is not present (optional auth)
     if (!user) {
       return data ? null : null;
     }
 
-    // Map sub to userId for convenience
     const mappedUser: MappedUser = {
       userId: user.sub,
       email: user.email,
@@ -55,5 +53,4 @@ export const CurrentUserId = createParamDecorator(
   },
 );
 
-// Alias for backward compatibility
 export { CurrentUserId as UserId };

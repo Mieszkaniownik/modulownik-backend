@@ -28,8 +28,6 @@ import { ServicesService } from "./services.service";
 export class ServicesController {
   constructor(private readonly servicesService: ServicesService) {}
 
-  // ==================== PROVIDER ENDPOINTS ====================
-
   @Post("provider")
   @UseGuards(JwtAuthGuard)
   createProvider(
@@ -58,8 +56,6 @@ export class ServicesController {
   ) {
     return this.servicesService.updateProvider(userId, dto);
   }
-
-  // ==================== SERVICE LISTING ENDPOINTS ====================
 
   @Post("listings")
   @UseGuards(JwtAuthGuard)
@@ -99,8 +95,6 @@ export class ServicesController {
     return this.servicesService.deleteServiceListing(userId, id);
   }
 
-  // ==================== BOOKING ENDPOINTS ====================
-
   @Post("bookings")
   @UseGuards(JwtAuthGuard)
   createBooking(
@@ -125,8 +119,6 @@ export class ServicesController {
   ) {
     return this.servicesService.updateBookingStatus(userId, id, dto);
   }
-
-  // ==================== REVIEW ENDPOINTS ====================
 
   @Post("reviews")
   @UseGuards(JwtAuthGuard)

@@ -29,8 +29,6 @@ const userSelect = {
 export class FinanceService {
   constructor(private readonly db: DatabaseService) {}
 
-  // ==================== EXPENSES ====================
-
   async createExpense(dto: CreateExpenseDto, userId: string) {
     const expense = await this.db.expense.create({
       data: {
@@ -55,10 +53,8 @@ export class FinanceService {
       },
     });
 
-    // Create expense splits if shared and splits provided
     if (dto.type === "SHARED" && dto.moduleId) {
       if (dto.splits && dto.splits.length > 0) {
-        // Use custom splits
         await Promise.all(
           dto.splits.map((split) =>
             this.db.expenseSplit.create({
@@ -71,7 +67,6 @@ export class FinanceService {
           ),
         );
       } else if (dto.splitEvenly) {
-        // Split evenly among module members
         const moduleMembers = await this.db.user.findMany({
           where: {
             room: {
@@ -205,8 +200,6 @@ export class FinanceService {
     return { message: "Expense deleted successfully" };
   }
 
-  // ==================== EXPENSE SPLITS ====================
-
   async markSplitPaid(id: string, userId: string) {
     const split = await this.db.expenseSplit.findUnique({
       where: { id },
@@ -229,8 +222,6 @@ export class FinanceService {
     });
   }
 
-  // ==================== BUDGETS ====================
-
   async createBudget(dto: CreateBudgetDto, userId: string) {
     return this.db.budget.create({
       data: {
@@ -244,7 +235,6 @@ export class FinanceService {
   }
 
   async getBudgets(moduleId: string, month?: number, year?: number) {
-    // Get all users in the module
     const moduleUsers = await this.db.user.findMany({
       where: {
         room: {
@@ -265,7 +255,6 @@ export class FinanceService {
       },
     });
 
-    // Calculate spending for each budget category
     const now = new Date();
     const targetMonth = month ?? now.getMonth() + 1;
     const targetYear = year ?? now.getFullYear();
@@ -326,8 +315,6 @@ export class FinanceService {
     return { message: "Budget deleted successfully" };
   }
 
-  // ==================== SETTLEMENTS ====================
-
   async createSettlement(dto: CreateSettlementDto, userId: string) {
     return this.db.settlement.create({
       data: {
@@ -384,12 +371,9 @@ export class FinanceService {
     });
   }
 
-  // ==================== BALANCES ====================
-
   async calculateBalances(query: BalanceQueryDto) {
     const { moduleId, startDate, endDate } = query;
 
-    // Get all shared expenses in the module
     const expenses = await this.db.expense.findMany({
       where: {
         moduleId,
@@ -409,7 +393,6 @@ export class FinanceService {
       },
     });
 
-    // Calculate balances
     const balances: Record<string, { user: any; paid: number; owes: number }> =
       {};
 
@@ -431,7 +414,6 @@ export class FinanceService {
       });
     });
 
-    // Calculate net balance for each user
     const userBalances = Object.values(balances).map((b) => ({
       ...b,
       netBalance: b.paid - b.owes,
@@ -448,7 +430,6 @@ export class FinanceService {
     const balanceData = await this.calculateBalances({ moduleId });
     const balances = balanceData.balances;
 
-    // Simple debt simplification algorithm
     const debtors = balances
       .filter((b) => b.netBalance < 0)
       .sort((a, b) => a.netBalance - b.netBalance);
@@ -491,8 +472,6 @@ export class FinanceService {
     return settlements;
   }
 
-  // ==================== STATS ====================
-
   async getFinanceStats(moduleId: string, month?: number, year?: number) {
     const now = new Date();
     const targetMonth = month ?? now.getMonth() + 1;
@@ -521,7 +500,6 @@ export class FinanceService {
       .filter((e) => e.type === "PERSONAL")
       .reduce((sum, e) => sum + e.amount, 0);
 
-    // Group by category
     const byCategory = expenses.reduce(
       (acc, e) => {
         if (!acc[e.category]) {
@@ -534,7 +512,6 @@ export class FinanceService {
       {} as Record<string, { category: string; amount: number; count: number }>,
     );
 
-    // Group by user
     const byUser = expenses.reduce(
       (acc, e) => {
         if (!acc[e.paidById]) {
