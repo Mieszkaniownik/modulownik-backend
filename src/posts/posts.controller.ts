@@ -9,9 +9,10 @@ import {
   Query,
   UseGuards,
 } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 
-import { CurrentUser, Public } from "../auth/decorators";
-import { JwtAuthGuard } from "../auth/guards";
+import { JwtAuthGuard, OptionalJwtAuthGuard } from "../auth/auth.guard";
+import { CurrentUser, CurrentUserId, Public } from "../auth/decorators";
 import {
   CreateCommentDto,
   CreatePostDto,
@@ -26,6 +27,7 @@ export class PostsController {
   constructor(private postsService: PostsService) {}
 
   @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post()
   async createPost(
     @CurrentUser() user: { userId: string },
@@ -34,10 +36,13 @@ export class PostsController {
     return this.postsService.createPost(user.userId, dto);
   }
 
-  @Public()
+  @UseGuards(OptionalJwtAuthGuard)
   @Get("feed")
-  async getFeed(@Query() query: FeedQueryDto) {
-    return this.postsService.getFeed(query);
+  async getFeed(
+    @Query() query: FeedQueryDto,
+    @CurrentUserId() userId: string | null,
+  ) {
+    return this.postsService.getFeed(query, userId ?? undefined);
   }
 
   @Public()
@@ -66,6 +71,7 @@ export class PostsController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Post("comments")
   async createComment(
     @CurrentUser() user: { userId: string },

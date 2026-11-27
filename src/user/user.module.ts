@@ -1,10 +1,13 @@
 import { Module } from "@nestjs/common";
 
+import { UploadModule } from "../upload/upload.module";
+import { AccountController } from "./account.controller";
 import { UserController } from "./user.controller";
 import { UserService } from "./user.service";
 
 @Module({
-  controllers: [UserController],
+  imports: [UploadModule],
+  controllers: [UserController, AccountController],
   providers: [UserService],
   exports: [UserService],
 })

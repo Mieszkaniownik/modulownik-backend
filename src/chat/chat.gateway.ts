@@ -1,5 +1,6 @@
 import { Server, Socket } from "socket.io";
 
+import { Logger } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import {
   ConnectedSocket,
@@ -19,9 +20,6 @@ interface AuthenticatedSocket extends Socket {
 }
 
 @WebSocketGateway({
-  cors: {
-    origin: "*",
-  },
   namespace: "/chat",
 })
 export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
@@ -29,6 +27,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   server: Server;
 
   private userSockets = new Map<string, Set<string>>();
+  private readonly logger = new Logger(ChatGateway.name);
 
   constructor(
     private chatService: ChatService,
@@ -43,7 +42,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         return;
       }
 
-      const payload = this.jwtService.verify(token) as { sub: string };
+      const payload = this.jwtService.verify<{ sub: string }>(token);
       const userId = payload.sub;
       client.userId = userId;
 
@@ -57,7 +56,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         void client.join(`chat:${chat.id}`);
       }
 
-      console.log(`User ${client.userId} connected`);
+      this.logger.log(`User ${client.userId} connected`);
     } catch {
       client.disconnect();
     }
@@ -69,7 +68,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       if (this.userSockets.get(client.userId)?.size === 0) {
         this.userSockets.delete(client.userId);
       }
-      console.log(`User ${client.userId} disconnected`);
+      this.logger.log(`User ${client.userId} disconnected`);
     }
   }
 

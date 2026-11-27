@@ -27,17 +27,20 @@ export class IssuesController {
 
   @Post()
   @UseGuards(JwtAuthGuard)
-  createIssue(@CurrentUserId() userId: string, @Body() dto: CreateIssueDto) {
+  async createIssue(
+    @CurrentUserId() userId: string,
+    @Body() dto: CreateIssueDto,
+  ) {
     return this.issuesService.createIssue(userId, dto);
   }
 
   @Get()
-  getIssues(@Query() query: IssueQueryDto) {
+  async getIssues(@Query() query: IssueQueryDto) {
     return this.issuesService.getIssues(query);
   }
 
   @Get("stats")
-  getStats(
+  async getStats(
     @Query("campusId") campusId?: string,
     @Query("dormId") dormId?: string,
     @Query("floorId") floorId?: string,
@@ -47,18 +50,18 @@ export class IssuesController {
 
   @Get("my")
   @UseGuards(JwtAuthGuard)
-  getMyIssues(@CurrentUserId() userId: string) {
+  async getMyIssues(@CurrentUserId() userId: string) {
     return this.issuesService.getMyIssues(userId);
   }
 
   @Get(":id")
-  getIssue(@Param("id") id: string) {
+  async getIssue(@Param("id") id: string) {
     return this.issuesService.getIssueById(id);
   }
 
   @Patch(":id")
   @UseGuards(JwtAuthGuard)
-  updateIssue(
+  async updateIssue(
     @CurrentUserId() userId: string,
     @Param("id") id: string,
     @Body() dto: UpdateIssueDto,
@@ -68,7 +71,7 @@ export class IssuesController {
 
   @Patch(":id/status")
   @UseGuards(JwtAuthGuard)
-  updateStatus(
+  async updateStatus(
     @CurrentUserId() userId: string,
     @Param("id") id: string,
     @Body() dto: UpdateIssueStatusDto,
@@ -78,19 +81,19 @@ export class IssuesController {
 
   @Post(":id/upvote")
   @UseGuards(JwtAuthGuard)
-  upvoteIssue(@CurrentUserId() userId: string, @Param("id") id: string) {
+  async upvoteIssue(@CurrentUserId() userId: string, @Param("id") id: string) {
     return this.issuesService.upvoteIssue(userId, id);
   }
 
   @Get(":id/voted")
   @UseGuards(JwtAuthGuard)
-  hasVoted(@CurrentUserId() userId: string, @Param("id") id: string) {
+  async hasVoted(@CurrentUserId() userId: string, @Param("id") id: string) {
     return this.issuesService.hasUserVoted(userId, id);
   }
 
   @Post(":id/comments")
   @UseGuards(JwtAuthGuard)
-  addComment(
+  async addComment(
     @CurrentUserId() userId: string,
     @Param("id") id: string,
     @Body() dto: CreateIssueCommentDto,
@@ -100,7 +103,7 @@ export class IssuesController {
 
   @Delete(":id")
   @UseGuards(JwtAuthGuard)
-  deleteIssue(@CurrentUserId() userId: string, @Param("id") id: string) {
+  async deleteIssue(@CurrentUserId() userId: string, @Param("id") id: string) {
     return this.issuesService.deleteIssue(userId, id);
   }
 }

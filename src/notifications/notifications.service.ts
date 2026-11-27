@@ -27,7 +27,7 @@ export class NotificationsService {
 
     const hasMore = notifications.length > limit;
     const items = hasMore ? notifications.slice(0, -1) : notifications;
-    const nextCursor = hasMore ? items[items.length - 1]?.id : null;
+    const nextCursor = hasMore ? items.at(-1)?.id : null;
 
     return {
       notifications: items,

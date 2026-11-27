@@ -1,5 +1,6 @@
+import { Prisma } from "@prisma/client";
+
 import {
-  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -10,6 +11,7 @@ import {
   CreateIssueCommentDto,
   CreateIssueDto,
   IssueQueryDto,
+  IssueStatus,
   UpdateIssueDto,
   UpdateIssueStatusDto,
 } from "./dto";
@@ -39,7 +41,7 @@ export class IssuesService {
 
   async getIssues(query: IssueQueryDto) {
     const limit = Number(query.limit) || 20;
-    const where: any = {};
+    const where: Prisma.IssueWhereInput = {};
 
     if (query.status) {
       where.status = query.status;
@@ -76,7 +78,9 @@ export class IssuesService {
       where.createdAt = { lt: new Date(query.cursor) };
     }
 
-    const orderBy: any =
+    const orderBy:
+      | Prisma.IssueOrderByWithRelationInput
+      | Prisma.IssueOrderByWithRelationInput[] =
       query.sortBy === "upvotes"
         ? { upvotes: "desc" }
         : query.sortBy === "priority"
@@ -178,8 +182,8 @@ export class IssuesService {
       );
     }
 
-    const data: any = { status: dto.status };
-    if (dto.status === "RESOLVED") {
+    const data: Prisma.IssueUncheckedUpdateInput = { status: dto.status };
+    if (dto.status === IssueStatus.RESOLVED) {
       data.resolvedAt = new Date();
     }
 
@@ -236,7 +240,7 @@ export class IssuesService {
         issueId_userId: { issueId, userId },
       },
     });
-    return { voted: !!vote };
+    return { voted: Boolean(vote) };
   }
 
   async addComment(
@@ -303,10 +307,16 @@ export class IssuesService {
   }
 
   async getIssueStats(campusId?: string, dormId?: string, floorId?: string) {
-    const where: any = {};
-    if (campusId) where.campusId = campusId;
-    if (dormId) where.dormId = dormId;
-    if (floorId) where.floorId = floorId;
+    const where: Prisma.IssueWhereInput = {};
+    if (campusId) {
+      where.campusId = campusId;
+    }
+    if (dormId) {
+      where.dormId = dormId;
+    }
+    if (floorId) {
+      where.floorId = floorId;
+    }
 
     const [open, inProgress, resolved, total] = await Promise.all([
       this.database.issue.count({ where: { ...where, status: "OPEN" } }),

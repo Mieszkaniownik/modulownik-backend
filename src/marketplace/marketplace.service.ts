@@ -17,7 +17,7 @@ export class MarketplaceService {
   constructor(private readonly database: DatabaseService) {}
 
   async createItem(sellerId: string, dto: CreateMarketItemDto) {
-    await this.validateScope(dto);
+    this.validateScope(dto);
 
     const item = await this.database.marketItem.create({
       data: {
@@ -234,7 +234,7 @@ export class MarketplaceService {
     };
   }
 
-  private async validateScope(dto: CreateMarketItemDto) {
+  private validateScope(dto: CreateMarketItemDto) {
     switch (dto.scope) {
       case MarketScope.CAMPUS: {
         if (!dto.campusId) {

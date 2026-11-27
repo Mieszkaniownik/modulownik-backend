@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
+import { BlocksService } from "../blocks/blocks.service";
 import { DatabaseService } from "../database/database.service";
 import {
   CreateCommentDto,
@@ -16,10 +17,13 @@ import {
 
 @Injectable()
 export class PostsService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly blocks: BlocksService,
+  ) {}
 
   async createPost(authorId: string, dto: CreatePostDto) {
-    await this.validateScope(dto);
+    this.validateScope(dto);
 
     const post = await this.database.post.create({
       data: {
@@ -54,6 +58,13 @@ export class PostsService {
 
     if (query.type) {
       where.type = query.type;
+    }
+
+    if (userId) {
+      const hiddenAuthorIds = await this.blocks.getHiddenAuthorIds(userId);
+      if (hiddenAuthorIds.length > 0) {
+        where.authorId = { notIn: hiddenAuthorIds };
+      }
     }
 
     if (query.moduleId) {
@@ -306,7 +317,7 @@ export class PostsService {
     return post;
   }
 
-  private async validateScope(dto: CreatePostDto) {
+  private validateScope(dto: CreatePostDto) {
     switch (dto.scope) {
       case PostScope.CAMPUS: {
         if (!dto.campusId) {

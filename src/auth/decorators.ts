@@ -1,8 +1,5 @@
-import {
-  ExecutionContext,
-  SetMetadata,
-  createParamDecorator,
-} from "@nestjs/common";
+import type { ExecutionContext } from "@nestjs/common";
+import { SetMetadata, createParamDecorator } from "@nestjs/common";
 
 interface AuthUser {
   sub: string;
@@ -24,8 +21,8 @@ export const IS_PUBLIC_KEY = "isPublic";
 export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
 
 export const CurrentUser = createParamDecorator(
-  (data: keyof MappedUser | undefined, ctx: ExecutionContext) => {
-    const request = ctx.switchToHttp().getRequest<RequestWithUser>();
+  (data: keyof MappedUser | undefined, context: ExecutionContext) => {
+    const request = context.switchToHttp().getRequest<RequestWithUser>();
     const user = request.user;
 
     if (!user) {
@@ -47,8 +44,8 @@ export const CurrentUser = createParamDecorator(
 );
 
 export const CurrentUserId = createParamDecorator(
-  (_data: unknown, ctx: ExecutionContext): string | null => {
-    const request = ctx.switchToHttp().getRequest<RequestWithUser>();
+  (_data: unknown, context: ExecutionContext): string | null => {
+    const request = context.switchToHttp().getRequest<RequestWithUser>();
     return request.user?.sub ?? null;
   },
 );

@@ -1,4 +1,4 @@
-import { InvoiceStatus } from "@prisma/client";
+import { InvoiceStatus, Prisma } from "@prisma/client";
 
 import {
   BadRequestException,
@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   CreateInvoiceDto,
   CreateInvoiceItemDto,
@@ -29,7 +30,10 @@ const userSelect = {
 
 @Injectable()
 export class InvoiceService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createInvoice(dto: CreateInvoiceDto, userId: string) {
     const { items, ...invoiceData } = dto;
@@ -69,12 +73,26 @@ export class InvoiceService {
     return invoice;
   }
 
-  async getInvoices(query: InvoiceQueryDto) {
-    const where: any = {};
+  async getInvoices(query: InvoiceQueryDto, userId?: string) {
+    const where: Prisma.InvoiceWhereInput = {};
 
-    if (query.moduleId) where.moduleId = query.moduleId;
-    if (query.fromUserId) where.createdById = query.fromUserId;
-    if (query.status) where.status = query.status;
+    if (query.moduleId) {
+      where.moduleId = query.moduleId;
+    }
+    if (query.fromUserId) {
+      where.createdById = query.fromUserId;
+    }
+    if (query.status) {
+      where.status = query.status;
+    }
+
+    if (!query.moduleId && userId && !(await this.membership.isAdmin(userId))) {
+      const userModuleId = await this.membership.getUserModuleId(userId);
+      if (!userModuleId) {
+        return [];
+      }
+      where.moduleId = userModuleId;
+    }
 
     return this.db.invoice.findMany({
       where,
@@ -90,7 +108,7 @@ export class InvoiceService {
     });
   }
 
-  async getInvoiceById(id: string) {
+  async getInvoiceById(id: string, userId?: string) {
     const invoice = await this.db.invoice.findUnique({
       where: { id },
       include: {
@@ -108,6 +126,10 @@ export class InvoiceService {
 
     if (!invoice) {
       throw new NotFoundException("Invoice not found");
+    }
+
+    if (userId) {
+      await this.membership.assertModuleMember(userId, invoice.moduleId);
     }
 
     const paidAmount = invoice.payments.reduce((sum, p) => sum + p.amount, 0);
@@ -136,11 +158,19 @@ export class InvoiceService {
       throw new BadRequestException("Only draft invoices can be edited");
     }
 
-    const updateData: any = {};
-    if (dto.title !== undefined) updateData.title = dto.title;
-    if (dto.description !== undefined) updateData.description = dto.description;
-    if (dto.dueDate !== undefined) updateData.dueDate = dto.dueDate;
-    if (dto.status !== undefined) updateData.status = dto.status;
+    const updateData: Prisma.InvoiceUncheckedUpdateInput = {};
+    if (dto.title !== undefined) {
+      updateData.title = dto.title;
+    }
+    if (dto.description !== undefined) {
+      updateData.description = dto.description;
+    }
+    if (dto.dueDate !== undefined) {
+      updateData.dueDate = dto.dueDate;
+    }
+    if (dto.status !== undefined) {
+      updateData.status = dto.status;
+    }
 
     return this.db.invoice.update({
       where: { id },
@@ -387,7 +417,7 @@ export class InvoiceService {
     return payment;
   }
 
-  async getPayments(invoiceId: string) {
+  getPayments(invoiceId: string) {
     return this.db.invoicePayment.findMany({
       where: { invoiceId },
       include: {

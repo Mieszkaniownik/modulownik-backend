@@ -210,6 +210,41 @@ export class LocationsService {
     return module;
   }
 
+  async getModulesByFloor(floorId: string) {
+    return this.database.module.findMany({
+      where: { floorId },
+      include: {
+        rooms: {
+          include: {
+            _count: { select: { residents: true } },
+          },
+          orderBy: { number: "asc" },
+        },
+        _count: { select: { rooms: true } },
+      },
+      orderBy: { name: "asc" },
+    });
+  }
+
+  async getRoomsByModule(moduleId: string) {
+    return this.database.room.findMany({
+      where: { moduleId },
+      include: {
+        _count: { select: { residents: true } },
+        residents: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            nickname: true,
+            avatarUrl: true,
+          },
+        },
+      },
+      orderBy: { number: "asc" },
+    });
+  }
+
   async createRoom(dto: CreateRoomDto) {
     const module = await this.database.module.findUnique({
       where: { id: dto.moduleId },

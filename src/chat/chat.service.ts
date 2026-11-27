@@ -4,12 +4,16 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
+import { BlocksService } from "../blocks/blocks.service";
 import { DatabaseService } from "../database/database.service";
 import { CreateChatDto, SendMessageDto } from "./dto";
 
 @Injectable()
 export class ChatService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly blocks: BlocksService,
+  ) {}
 
   async createChat(userId: string, dto: CreateChatDto) {
     const participantIds = [...new Set([userId, ...dto.participantIds])];
@@ -180,7 +184,20 @@ export class ChatService {
   }
 
   async sendMessage(senderId: string, dto: SendMessageDto) {
-    await this.getChatById(dto.chatId, senderId);
+    const chat = await this.getChatById(dto.chatId, senderId);
+
+    if (!chat.isGroup) {
+      const otherParticipantIds = chat.participants
+        .map((participant) => participant.userId)
+        .filter((id) => id !== senderId);
+      for (const otherId of otherParticipantIds) {
+        if (await this.blocks.hasBlockBetween(senderId, otherId)) {
+          throw new ForbiddenException(
+            "You cannot send messages in this conversation",
+          );
+        }
+      }
+    }
 
     const message = await this.database.message.create({
       data: {

@@ -1,3 +1,5 @@
+import { Observable } from "rxjs";
+
 import { ExecutionContext, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { AuthGuard as PassportAuthGuard } from "@nestjs/passport";
@@ -47,7 +49,9 @@ export class AuthGuard extends PassportAuthGuard("jwt") {
 
 @Injectable()
 export class OptionalJwtAuthGuard extends PassportAuthGuard("jwt") {
-  canActivate(context: ExecutionContext) {
+  canActivate(
+    context: ExecutionContext,
+  ): boolean | Promise<boolean> | Observable<boolean> {
     return super.canActivate(context);
   }
 

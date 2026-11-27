@@ -7,6 +7,7 @@ import {
 
 import { DatabaseService } from "../database/database.service";
 import {
+  AttendeeStatus,
   CreateEventDto,
   EventQueryDto,
   EventScope,
@@ -19,7 +20,7 @@ export class EventsService {
   constructor(private readonly database: DatabaseService) {}
 
   async createEvent(creatorId: string, dto: CreateEventDto) {
-    await this.validateScope(dto);
+    this.validateScope(dto);
 
     const event = await this.database.event.create({
       data: {
@@ -176,7 +177,7 @@ export class EventsService {
     }
 
     if (
-      dto.status === "GOING" &&
+      dto.status === AttendeeStatus.GOING &&
       event.maxAttendees &&
       event._count.attendees >= event.maxAttendees
     ) {
@@ -224,7 +225,7 @@ export class EventsService {
       },
     });
 
-    if (dto.status === "GOING") {
+    if (dto.status === AttendeeStatus.GOING) {
       await this.awardPoints(userId, "EVENT_ATTENDED", 5);
     }
 
@@ -276,7 +277,7 @@ export class EventsService {
     };
   }
 
-  private async validateScope(dto: CreateEventDto) {
+  private validateScope(dto: CreateEventDto) {
     switch (dto.scope) {
       case EventScope.CAMPUS: {
         if (!dto.campusId) {

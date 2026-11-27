@@ -1,6 +1,7 @@
 import {
   AttendeeStatus,
   PostScope,
+  Prisma,
   GroupCategory as PrismaGroupCategory,
   GroupRole as PrismaGroupRole,
 } from "@prisma/client";
@@ -50,23 +51,31 @@ export class GroupsService {
 
   async getGroups(userId: string | null, query: GroupQueryDto) {
     const limit = Number(query.limit) || 20;
-    const where: any = {};
+    const where: Prisma.CommunityGroupWhereInput = {};
 
     if (userId && query.joinedOnly) {
       where.members = { some: { userId } };
     } else if (!userId) {
       where.isPrivate = false;
     }
-    if (query.category) where.category = query.category;
-    if (query.campusId) where.campusId = query.campusId;
-    if (query.dormId) where.dormId = query.dormId;
+    if (query.category) {
+      where.category = query.category as PrismaGroupCategory;
+    }
+    if (query.campusId) {
+      where.campusId = query.campusId;
+    }
+    if (query.dormId) {
+      where.dormId = query.dormId;
+    }
     if (query.search) {
       where.OR = [
         { name: { contains: query.search, mode: "insensitive" } },
         { description: { contains: query.search, mode: "insensitive" } },
       ];
     }
-    if (query.cursor) where.createdAt = { lt: new Date(query.cursor) };
+    if (query.cursor) {
+      where.createdAt = { lt: new Date(query.cursor) };
+    }
 
     const groups = await this.database.communityGroup.findMany({
       where,
@@ -103,7 +112,9 @@ export class GroupsService {
         },
       },
     });
-    if (!group) throw new NotFoundException("Group not found");
+    if (!group) {
+      throw new NotFoundException("Group not found");
+    }
     return group;
   }
 
@@ -118,8 +129,13 @@ export class GroupsService {
 
   async updateGroup(userId: string, groupId: string, dto: UpdateGroupDto) {
     await this.checkGroupAdmin(userId, groupId);
-    const data: any = { ...dto };
-    if (dto.category) data.category = dto.category as PrismaGroupCategory;
+    const data: Prisma.CommunityGroupUncheckedUpdateInput = {
+      ...dto,
+      category: dto.category as PrismaGroupCategory,
+    };
+    if (dto.category) {
+      data.category = dto.category as PrismaGroupCategory;
+    }
     return this.database.communityGroup.update({
       where: { id: groupId },
       data,
@@ -137,12 +153,15 @@ export class GroupsService {
     const group = await this.database.communityGroup.findUnique({
       where: { id: groupId },
     });
-    if (!group) throw new NotFoundException("Group not found");
+    if (!group) {
+      throw new NotFoundException("Group not found");
+    }
     const existing = await this.database.groupMember.findUnique({
       where: { groupId_userId: { groupId, userId } },
     });
-    if (existing)
+    if (existing) {
       throw new BadRequestException("You are already a member of this group");
+    }
     await this.database.groupMember.create({
       data: { groupId, userId, role: PrismaGroupRole.MEMBER },
     });
@@ -153,14 +172,16 @@ export class GroupsService {
     const membership = await this.database.groupMember.findUnique({
       where: { groupId_userId: { groupId, userId } },
     });
-    if (!membership)
+    if (!membership) {
       throw new BadRequestException("You are not a member of this group");
+    }
     if (membership.role === PrismaGroupRole.ADMIN) {
       const adminCount = await this.database.groupMember.count({
         where: { groupId, role: PrismaGroupRole.ADMIN },
       });
-      if (adminCount === 1)
+      if (adminCount === 1) {
         throw new BadRequestException("Cannot leave group as the only admin");
+      }
     }
     await this.database.groupMember.delete({ where: { id: membership.id } });
     return { success: true };
@@ -176,7 +197,9 @@ export class GroupsService {
     const member = await this.database.groupMember.findFirst({
       where: { groupId, userId: memberId },
     });
-    if (!member) throw new NotFoundException("Member not found");
+    if (!member) {
+      throw new NotFoundException("Member not found");
+    }
     return this.database.groupMember.update({
       where: { id: member.id },
       data: { role: dto.role as PrismaGroupRole },
@@ -199,9 +222,12 @@ export class GroupsService {
     const member = await this.database.groupMember.findFirst({
       where: { groupId, userId: memberId },
     });
-    if (!member) throw new NotFoundException("Member not found");
-    if (member.role === PrismaGroupRole.ADMIN)
+    if (!member) {
+      throw new NotFoundException("Member not found");
+    }
+    if (member.role === PrismaGroupRole.ADMIN) {
       throw new ForbiddenException("Cannot remove an admin");
+    }
     await this.database.groupMember.delete({ where: { id: member.id } });
     return { success: true };
   }
@@ -210,16 +236,19 @@ export class GroupsService {
     const group = await this.database.communityGroup.findUnique({
       where: { id: groupId },
     });
-    if (!group) throw new NotFoundException("Group not found");
+    if (!group) {
+      throw new NotFoundException("Group not found");
+    }
 
     if (group.isPrivate && userId) {
       const membership = await this.database.groupMember.findUnique({
         where: { groupId_userId: { groupId, userId } },
       });
-      if (!membership)
+      if (!membership) {
         throw new ForbiddenException(
           "You must be a member to view members of this private group",
         );
+      }
     } else if (group.isPrivate && !userId) {
       throw new ForbiddenException(
         "You must be logged in to view members of this private group",
@@ -247,7 +276,7 @@ export class GroupsService {
     const membership = await this.database.groupMember.findUnique({
       where: { groupId_userId: { groupId, userId } },
     });
-    return { isMember: !!membership, role: membership?.role };
+    return { isMember: Boolean(membership), role: membership?.role };
   }
 
   async postMessage(
@@ -284,8 +313,10 @@ export class GroupsService {
   ) {
     await this.checkGroupMember(userId, groupId);
     const limit = Number(query.limit) || 50;
-    const where: any = { groupId };
-    if (query.cursor) where.createdAt = { lt: new Date(query.cursor) };
+    const where: Prisma.GroupMessageWhereInput = { groupId };
+    if (query.cursor) {
+      where.createdAt = { lt: new Date(query.cursor) };
+    }
 
     const messages = await this.database.groupMessage.findMany({
       where,
@@ -316,8 +347,9 @@ export class GroupsService {
     const message = await this.database.groupMessage.findUnique({
       where: { id: messageId },
     });
-    if (!message || message.groupId !== groupId)
+    if (message?.groupId !== groupId) {
       throw new NotFoundException("Message not found");
+    }
     const membership = await this.database.groupMember.findUnique({
       where: { groupId_userId: { groupId, userId } },
     });
@@ -352,16 +384,19 @@ export class GroupsService {
     const group = await this.database.communityGroup.findUnique({
       where: { id: groupId },
     });
-    if (!group) throw new NotFoundException("Group not found");
+    if (!group) {
+      throw new NotFoundException("Group not found");
+    }
 
     if (group.isPrivate && userId) {
       const membership = await this.database.groupMember.findUnique({
         where: { groupId_userId: { groupId, userId } },
       });
-      if (!membership)
+      if (!membership) {
         throw new ForbiddenException(
           "You must be a member to view events of this private group",
         );
+      }
     } else if (group.isPrivate && !userId) {
       throw new ForbiddenException(
         "You must be logged in to view events of this private group",
@@ -396,8 +431,9 @@ export class GroupsService {
         },
       },
     });
-    if (!event || event.groupId !== groupId)
+    if (!event || event.groupId !== groupId) {
       throw new NotFoundException("Event not found");
+    }
     return event;
   }
 
@@ -410,8 +446,9 @@ export class GroupsService {
     const event = await this.database.groupEvent.findUnique({
       where: { id: eventId },
     });
-    if (!event || event.groupId !== groupId)
+    if (event?.groupId !== groupId) {
       throw new NotFoundException("Event not found");
+    }
     const membership = await this.database.groupMember.findUnique({
       where: { groupId_userId: { groupId, userId } },
     });
@@ -421,9 +458,13 @@ export class GroupsService {
     ) {
       throw new ForbiddenException("Cannot update this event");
     }
-    const data: any = { ...dto };
-    if (dto.startTime) data.startTime = new Date(dto.startTime);
-    if (dto.endTime) data.endTime = new Date(dto.endTime);
+    const data: Prisma.GroupEventUncheckedUpdateInput = { ...dto };
+    if (dto.startTime) {
+      data.startTime = new Date(dto.startTime);
+    }
+    if (dto.endTime) {
+      data.endTime = new Date(dto.endTime);
+    }
     return this.database.groupEvent.update({
       where: { id: eventId },
       data,
@@ -436,8 +477,9 @@ export class GroupsService {
     const event = await this.database.groupEvent.findUnique({
       where: { id: eventId },
     });
-    if (!event || event.groupId !== groupId)
+    if (event?.groupId !== groupId) {
       throw new NotFoundException("Event not found");
+    }
     const existing = await this.database.groupEventAttendee.findUnique({
       where: { eventId_userId: { eventId, userId } },
     });
@@ -463,8 +505,9 @@ export class GroupsService {
     const event = await this.database.groupEvent.findUnique({
       where: { id: eventId },
     });
-    if (!event || event.groupId !== groupId)
+    if (event?.groupId !== groupId) {
       throw new NotFoundException("Event not found");
+    }
     const membership = await this.database.groupMember.findUnique({
       where: { groupId_userId: { groupId, userId } },
     });
@@ -482,8 +525,9 @@ export class GroupsService {
     const membership = await this.database.groupMember.findUnique({
       where: { groupId_userId: { groupId, userId } },
     });
-    if (!membership)
+    if (!membership) {
       throw new ForbiddenException("You must be a member of this group");
+    }
     return membership;
   }
 

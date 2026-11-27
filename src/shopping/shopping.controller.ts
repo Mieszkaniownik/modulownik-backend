@@ -12,6 +12,7 @@ import {
 
 import { AuthGuard } from "../auth/auth.guard";
 import { CurrentUser } from "../auth/decorators";
+import { ModuleMembershipGuard } from "../membership/module-membership.guard";
 import {
   CreateShoppingItemDto,
   CreateShoppingListDto,
@@ -25,7 +26,7 @@ import {
 import { ShoppingService } from "./shopping.service";
 
 @Controller("shopping")
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, ModuleMembershipGuard)
 export class ShoppingController {
   constructor(private readonly shoppingService: ShoppingService) {}
 
@@ -43,12 +44,12 @@ export class ShoppingController {
   }
 
   @Get("lists/:id")
-  getShoppingListById(@Param("id") id: string) {
+  async getShoppingListById(@Param("id") id: string) {
     return this.shoppingService.getShoppingListById(id);
   }
 
   @Patch("lists/:id")
-  updateShoppingList(
+  async updateShoppingList(
     @Param("id") id: string,
     @Body() dto: UpdateShoppingListDto,
     @CurrentUser() user: { userId: string },
@@ -57,7 +58,7 @@ export class ShoppingController {
   }
 
   @Delete("lists/:id")
-  deleteShoppingList(
+  async deleteShoppingList(
     @Param("id") id: string,
     @CurrentUser() user: { userId: string },
   ) {
@@ -73,7 +74,7 @@ export class ShoppingController {
   }
 
   @Patch("items/:id")
-  updateShoppingItem(
+  async updateShoppingItem(
     @Param("id") id: string,
     @Body() dto: UpdateShoppingItemDto,
     @CurrentUser() user: { userId: string },
@@ -82,7 +83,7 @@ export class ShoppingController {
   }
 
   @Delete("items/:id")
-  deleteShoppingItem(
+  async deleteShoppingItem(
     @Param("id") id: string,
     @CurrentUser() user: { userId: string },
   ) {
@@ -90,7 +91,7 @@ export class ShoppingController {
   }
 
   @Patch("items/:id/toggle")
-  toggleItemPurchased(
+  async toggleItemPurchased(
     @Param("id") id: string,
     @CurrentUser() user: { userId: string },
   ) {
@@ -98,7 +99,7 @@ export class ShoppingController {
   }
 
   @Post("rotation")
-  createShoppingRotation(
+  async createShoppingRotation(
     @Body() dto: CreateShoppingRotationDto,
     @CurrentUser() user: { userId: string },
   ) {
@@ -106,12 +107,12 @@ export class ShoppingController {
   }
 
   @Get("rotation/:moduleId")
-  getShoppingRotation(@Param("moduleId") moduleId: string) {
+  async getShoppingRotation(@Param("moduleId") moduleId: string) {
     return this.shoppingService.getShoppingRotation(moduleId);
   }
 
   @Patch("rotation/:moduleId")
-  updateShoppingRotation(
+  async updateShoppingRotation(
     @Param("moduleId") moduleId: string,
     @Body() dto: UpdateShoppingRotationDto,
   ) {
@@ -119,12 +120,12 @@ export class ShoppingController {
   }
 
   @Post("rotation/:moduleId/advance")
-  advanceShoppingRotation(@Param("moduleId") moduleId: string) {
+  async advanceShoppingRotation(@Param("moduleId") moduleId: string) {
     return this.shoppingService.advanceShoppingRotation(moduleId);
   }
 
   @Post("purchases")
-  createShoppingPurchase(
+  async createShoppingPurchase(
     @Body() dto: CreateShoppingPurchaseDto,
     @CurrentUser() user: { userId: string },
   ) {
@@ -137,18 +138,18 @@ export class ShoppingController {
   }
 
   @Get("purchases/module/:moduleId")
-  getModulePurchaseHistory(
+  async getModulePurchaseHistory(
     @Param("moduleId") moduleId: string,
     @Query("limit") limit?: string,
   ) {
     return this.shoppingService.getModulePurchaseHistory(
       moduleId,
-      limit ? parseInt(limit) : 20,
+      limit ? Number.parseInt(limit) : 20,
     );
   }
 
   @Get("stats/:moduleId")
-  getShoppingStats(@Param("moduleId") moduleId: string) {
+  async getShoppingStats(@Param("moduleId") moduleId: string) {
     return this.shoppingService.getShoppingStats(moduleId);
   }
 }
