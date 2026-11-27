@@ -1,4 +1,4 @@
-import { InvoiceStatus } from "@prisma/client";
+import { InvoiceStatus, Prisma } from "@prisma/client";
 
 import {
   BadRequestException,
@@ -74,7 +74,7 @@ export class InvoiceService {
   }
 
   async getInvoices(query: InvoiceQueryDto, userId?: string) {
-    const where: any = {};
+    const where: Prisma.InvoiceWhereInput = {};
 
     if (query.moduleId) {
       where.moduleId = query.moduleId;
@@ -158,7 +158,7 @@ export class InvoiceService {
       throw new BadRequestException("Only draft invoices can be edited");
     }
 
-    const updateData: any = {};
+    const updateData: Prisma.InvoiceUncheckedUpdateInput = {};
     if (dto.title !== undefined) {
       updateData.title = dto.title;
     }

@@ -1,4 +1,5 @@
 import {
+  Prisma,
   AlertStatus as PrismaAlertStatus,
   AlertType as PrismaAlertType,
 } from "@prisma/client";
@@ -40,13 +41,13 @@ export class AlertsService {
 
   async getAlerts(query: AlertQueryDto) {
     const limit = Number(query.limit) || 20;
-    const where: any = {};
+    const where: Prisma.LocalAlertWhereInput = {};
 
     if (query.type) {
-      where.type = query.type;
+      where.type = query.type as PrismaAlertType;
     }
     if (query.status) {
-      where.status = query.status;
+      where.status = query.status as PrismaAlertStatus;
     }
 
     if (!query.includeExpired) {
@@ -129,7 +130,7 @@ export class AlertsService {
       throw new BadRequestException("You can only update your own alerts");
     }
 
-    const data: any = {};
+    const data: Prisma.LocalAlertUncheckedUpdateInput = {};
     if (dto.title) {
       data.title = dto.title;
     }

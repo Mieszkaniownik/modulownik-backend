@@ -1,3 +1,5 @@
+import { Prisma } from "@prisma/client";
+
 import { Injectable, NotFoundException } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
@@ -20,6 +22,14 @@ const userSelect = {
   avatarUrl: true,
 };
 
+export interface UserSummary {
+  id: string;
+  firstName: string;
+  lastName: string;
+  nickname: string | null;
+  avatarUrl: string | null;
+}
+
 @Injectable()
 export class ShoppingService {
   constructor(private readonly db: DatabaseService) {}
@@ -38,7 +48,7 @@ export class ShoppingService {
   }
 
   getShoppingLists(query: ShoppingListQueryDto) {
-    const where: any = {};
+    const where: Prisma.ShoppingListWhereInput = {};
 
     if (query.moduleId) {
       where.moduleId = query.moduleId;
@@ -155,7 +165,7 @@ export class ShoppingService {
       throw new NotFoundException("Shopping item not found");
     }
 
-    const updateData: any = {};
+    const updateData: Prisma.ShoppingItemUncheckedUpdateInput = {};
     if (dto.name !== undefined) {
       updateData.name = dto.name;
     }
@@ -464,22 +474,24 @@ export class ShoppingService {
       },
     });
 
-    const spendingByUser = purchases.reduce<Record<string, any>>(
-      (accumulator, p) => {
-        const uId = p.userId;
-        if (!accumulator[uId]) {
-          accumulator[uId] = {
-            user: p.user,
-            totalSpent: 0,
-            purchaseCount: 0,
-          };
-        }
-        accumulator[uId].totalSpent += p.totalAmount;
-        accumulator[uId].purchaseCount += 1;
-        return accumulator;
-      },
-      {},
-    );
+    const spendingByUser = purchases.reduce<
+      Record<
+        string,
+        { user: UserSummary; totalSpent: number; purchaseCount: number }
+      >
+    >((accumulator, p) => {
+      const uId = p.userId;
+      if (!accumulator[uId]) {
+        accumulator[uId] = {
+          user: p.user,
+          totalSpent: 0,
+          purchaseCount: 0,
+        };
+      }
+      accumulator[uId].totalSpent += p.totalAmount;
+      accumulator[uId].purchaseCount += 1;
+      return accumulator;
+    }, {});
 
     return {
       totalLists,

@@ -1,3 +1,5 @@
+import { PostScope, Prisma } from "@prisma/client";
+
 import {
   BadRequestException,
   ForbiddenException,
@@ -26,7 +28,7 @@ export class FoodSharingService {
         expiresAt: new Date(dto.expiresAt),
         imageUrls: dto.imageUrls || [],
         location: dto.location,
-        scope: (dto.scope as any) || "FLOOR",
+        scope: (dto.scope as PostScope | undefined) ?? PostScope.FLOOR,
         campusId: dto.campusId,
         dormId: dto.dormId,
         floorId: dto.floorId,
@@ -48,7 +50,7 @@ export class FoodSharingService {
 
   async getListings(query: FoodQueryDto) {
     const limit = Number(query.limit) || 20;
-    const where: any = {};
+    const where: Prisma.FoodListingWhereInput = {};
 
     where.status = query.status || "AVAILABLE";
 
@@ -336,7 +338,7 @@ export class FoodSharingService {
   }
 
   async getStats(campusId?: string, dormId?: string) {
-    const where: any = { status: "TAKEN" };
+    const where: Prisma.FoodListingWhereInput = { status: "TAKEN" };
 
     if (campusId) {
       where.campusId = campusId;
@@ -347,7 +349,7 @@ export class FoodSharingService {
 
     const takenCount = await this.database.foodListing.count({ where });
 
-    const expiredWhere: any = { status: "EXPIRED" };
+    const expiredWhere: Prisma.FoodListingWhereInput = { status: "EXPIRED" };
     if (campusId) {
       expiredWhere.campusId = campusId;
     }

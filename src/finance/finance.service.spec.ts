@@ -12,6 +12,10 @@ const user = (id: string) => ({
   avatarUrl: null,
 });
 
+interface SplitCreateArg {
+  data: { userId: string; amount: number };
+}
+
 function expense(
   paidById: string,
   amount: number,
@@ -34,12 +38,14 @@ function expense(
 describe("FinanceService money logic", () => {
   let service: FinanceService;
   let expenses: ReturnType<typeof expense>[];
-  let splitCreate: jest.Mock;
+  let splitCreate: jest.Mock<Promise<unknown>, [SplitCreateArg]>;
   let userFindMany: jest.Mock;
 
   beforeEach(async () => {
     expenses = [];
-    splitCreate = jest.fn().mockResolvedValue({});
+    splitCreate = jest
+      .fn<Promise<unknown>, [SplitCreateArg]>()
+      .mockResolvedValue({});
     userFindMany = jest
       .fn()
       .mockResolvedValue([{ id: "A" }, { id: "B" }, { id: "C" }, { id: "D" }]);
@@ -82,11 +88,11 @@ describe("FinanceService money logic", () => {
 
     expect(splitCreate).toHaveBeenCalledTimes(4);
     const createdUserIds = splitCreate.mock.calls.map(
-      (call) => (call[0] as { data: { userId: string } }).data.userId,
+      (call) => call[0].data.userId,
     );
     expect(new Set(createdUserIds)).toEqual(new Set(["A", "B", "C", "D"]));
     for (const call of splitCreate.mock.calls) {
-      expect((call[0] as { data: { amount: number } }).data.amount).toBe(25);
+      expect(call[0].data.amount).toBe(25);
     }
   });
 
@@ -174,12 +180,9 @@ describe("FinanceService money logic", () => {
     expect(net.B).toBe(-30);
 
     const suggestions = await service.suggestSettlements("m1");
-    expect(suggestions).toEqual([
-      expect.objectContaining({
-        from: expect.objectContaining({ id: "B" }),
-        to: expect.objectContaining({ id: "A" }),
-        amount: 30,
-      }),
-    ]);
+    expect(suggestions).toHaveLength(1);
+    expect(suggestions[0]?.amount).toBe(30);
+    expect(suggestions[0]?.from.id).toBe("B");
+    expect(suggestions[0]?.to.id).toBe("A");
   });
 });

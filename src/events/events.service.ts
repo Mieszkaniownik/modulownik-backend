@@ -7,6 +7,7 @@ import {
 
 import { DatabaseService } from "../database/database.service";
 import {
+  AttendeeStatus,
   CreateEventDto,
   EventQueryDto,
   EventScope,
@@ -176,7 +177,7 @@ export class EventsService {
     }
 
     if (
-      dto.status === "GOING" &&
+      dto.status === AttendeeStatus.GOING &&
       event.maxAttendees &&
       event._count.attendees >= event.maxAttendees
     ) {
@@ -224,7 +225,7 @@ export class EventsService {
       },
     });
 
-    if (dto.status === "GOING") {
+    if (dto.status === AttendeeStatus.GOING) {
       await this.awardPoints(userId, "EVENT_ATTENDED", 5);
     }
 

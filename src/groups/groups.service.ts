@@ -1,6 +1,7 @@
 import {
   AttendeeStatus,
   PostScope,
+  Prisma,
   GroupCategory as PrismaGroupCategory,
   GroupRole as PrismaGroupRole,
 } from "@prisma/client";
@@ -50,7 +51,7 @@ export class GroupsService {
 
   async getGroups(userId: string | null, query: GroupQueryDto) {
     const limit = Number(query.limit) || 20;
-    const where: any = {};
+    const where: Prisma.CommunityGroupWhereInput = {};
 
     if (userId && query.joinedOnly) {
       where.members = { some: { userId } };
@@ -58,7 +59,7 @@ export class GroupsService {
       where.isPrivate = false;
     }
     if (query.category) {
-      where.category = query.category;
+      where.category = query.category as PrismaGroupCategory;
     }
     if (query.campusId) {
       where.campusId = query.campusId;
@@ -128,7 +129,10 @@ export class GroupsService {
 
   async updateGroup(userId: string, groupId: string, dto: UpdateGroupDto) {
     await this.checkGroupAdmin(userId, groupId);
-    const data: any = { ...dto };
+    const data: Prisma.CommunityGroupUncheckedUpdateInput = {
+      ...dto,
+      category: dto.category as PrismaGroupCategory,
+    };
     if (dto.category) {
       data.category = dto.category as PrismaGroupCategory;
     }
@@ -309,7 +313,7 @@ export class GroupsService {
   ) {
     await this.checkGroupMember(userId, groupId);
     const limit = Number(query.limit) || 50;
-    const where: any = { groupId };
+    const where: Prisma.GroupMessageWhereInput = { groupId };
     if (query.cursor) {
       where.createdAt = { lt: new Date(query.cursor) };
     }
@@ -454,7 +458,7 @@ export class GroupsService {
     ) {
       throw new ForbiddenException("Cannot update this event");
     }
-    const data: any = { ...dto };
+    const data: Prisma.GroupEventUncheckedUpdateInput = { ...dto };
     if (dto.startTime) {
       data.startTime = new Date(dto.startTime);
     }

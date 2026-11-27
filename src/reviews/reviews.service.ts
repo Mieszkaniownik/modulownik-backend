@@ -1,4 +1,7 @@
-import { ReviewTargetType as PrismaReviewTargetType } from "@prisma/client";
+import {
+  Prisma,
+  ReviewTargetType as PrismaReviewTargetType,
+} from "@prisma/client";
 
 import {
   ConflictException,
@@ -51,10 +54,10 @@ export class ReviewsService {
 
   async getReviews(query: ReviewQueryDto) {
     const limit = Number(query.limit) || 20;
-    const where: any = {};
+    const where: Prisma.LocationReviewWhereInput = {};
 
     if (query.targetType) {
-      where.targetType = query.targetType;
+      where.targetType = query.targetType as PrismaReviewTargetType;
     }
     if (query.targetId) {
       where.targetId = query.targetId;
@@ -63,7 +66,9 @@ export class ReviewsService {
       where.createdAt = { lt: new Date(query.cursor) };
     }
 
-    let orderBy: any = { createdAt: "desc" };
+    let orderBy: Prisma.LocationReviewOrderByWithRelationInput = {
+      createdAt: "desc",
+    };
     if (query.sortBy === "highest") {
       orderBy = { rating: "desc" };
     } else if (query.sortBy === "lowest") {
@@ -190,9 +195,9 @@ export class ReviewsService {
 
   async getWishes(query: WishQueryDto) {
     const limit = Number(query.limit) || 20;
-    const where: any = {};
+    const where: Prisma.LocationWishWhereInput = {};
     if (query.targetType) {
-      where.targetType = query.targetType;
+      where.targetType = query.targetType as PrismaReviewTargetType;
     }
     if (query.targetId) {
       where.targetId = query.targetId;
@@ -200,7 +205,7 @@ export class ReviewsService {
     if (query.cursor) {
       where.createdAt = { lt: new Date(query.cursor) };
     }
-    const orderBy: any =
+    const orderBy: Prisma.LocationWishOrderByWithRelationInput =
       query.sortBy === "votes" ? { upvotes: "desc" } : { createdAt: "desc" };
 
     const wishes = await this.database.locationWish.findMany({

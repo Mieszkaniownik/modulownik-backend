@@ -34,7 +34,11 @@ async function bootstrap() {
 
   app.use(helmet());
 
-  app.getHttpAdapter().getInstance().set("trust proxy", 1);
+  (
+    app.getHttpAdapter().getInstance() as {
+      set: (key: string, value: unknown) => void;
+    }
+  ).set("trust proxy", 1);
 
   const corsOrigins =
     parseOrigins(configService.get<string>("CORS_ORIGIN")).length > 0

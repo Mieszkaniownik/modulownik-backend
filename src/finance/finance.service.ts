@@ -1,3 +1,5 @@
+import { Prisma } from "@prisma/client";
+
 import {
   ForbiddenException,
   Injectable,
@@ -12,6 +14,7 @@ import {
   CreateExpenseDto,
   CreateSettlementDto,
   ExpenseQueryDto,
+  ExpenseType,
   MarkSettlementPaidDto,
   UpdateBudgetDto,
   UpdateExpenseDto,
@@ -24,6 +27,14 @@ const userSelect = {
   nickname: true,
   avatarUrl: true,
 };
+
+export interface UserSummary {
+  id: string;
+  firstName: string;
+  lastName: string;
+  nickname: string | null;
+  avatarUrl: string | null;
+}
 
 @Injectable()
 export class FinanceService {
@@ -56,7 +67,7 @@ export class FinanceService {
       },
     });
 
-    if (dto.type === "SHARED" && dto.moduleId) {
+    if (dto.type === ExpenseType.SHARED && dto.moduleId) {
       if (dto.splits && dto.splits.length > 0) {
         await Promise.all(
           dto.splits.map((split) =>
@@ -100,7 +111,7 @@ export class FinanceService {
   }
 
   async getExpenses(query: ExpenseQueryDto, userId?: string) {
-    const where: any = {};
+    const where: Prisma.ExpenseWhereInput = {};
 
     if (query.moduleId) {
       where.moduleId = query.moduleId;
@@ -124,13 +135,14 @@ export class FinanceService {
     }
 
     if (query.startDate || query.endDate) {
-      where.date = {};
+      const dateFilter: Prisma.DateTimeFilter = {};
       if (query.startDate) {
-        where.date.gte = query.startDate;
+        dateFilter.gte = query.startDate;
       }
       if (query.endDate) {
-        where.date.lte = query.endDate;
+        dateFilter.lte = query.endDate;
       }
+      where.date = dateFilter;
     }
 
     return this.db.expense.findMany({
@@ -191,7 +203,7 @@ export class FinanceService {
       throw new ForbiddenException("Only the payer can edit this expense");
     }
 
-    const updateData: any = {};
+    const updateData: Prisma.ExpenseUncheckedUpdateInput = {};
     if (dto.amount !== undefined) {
       updateData.amount = dto.amount;
     }
@@ -374,7 +386,7 @@ export class FinanceService {
   }
 
   getSettlements(moduleId: string, isSettled?: boolean) {
-    const where: any = { moduleId };
+    const where: Prisma.SettlementWhereInput = { moduleId };
     if (isSettled !== undefined) {
       where.isSettled = isSettled;
     }
@@ -435,8 +447,10 @@ export class FinanceService {
       },
     });
 
-    const balances: Record<string, { user: any; paid: number; owes: number }> =
-      {};
+    const balances: Record<
+      string,
+      { user: UserSummary; paid: number; owes: number }
+    > = {};
 
     for (const expense of expenses) {
       const payerId = expense.paidById;
@@ -480,8 +494,8 @@ export class FinanceService {
       .sort((a, b) => b.netBalance - a.netBalance);
 
     const settlements: {
-      from: any;
-      to: any;
+      from: UserSummary;
+      to: UserSummary;
       amount: number;
     }[] = [];
 
@@ -558,7 +572,7 @@ export class FinanceService {
     }, {});
 
     const byUser = expenses.reduce<
-      Record<string, { user: any; amount: number; count: number }>
+      Record<string, { user: UserSummary; amount: number; count: number }>
     >((accumulator, e) => {
       if (!accumulator[e.paidById]) {
         accumulator[e.paidById] = { user: e.paidBy, amount: 0, count: 0 };

@@ -1,4 +1,10 @@
 import {
+  PostScope,
+  Prisma,
+  BookingStatus as PrismaBookingStatus,
+} from "@prisma/client";
+
+import {
   BadRequestException,
   ForbiddenException,
   Injectable,
@@ -7,6 +13,7 @@ import {
 
 import { DatabaseService } from "../database/database.service";
 import {
+  BookingStatus,
   CreateBookingDto,
   CreateProviderDto,
   CreateServiceListingDto,
@@ -159,7 +166,7 @@ export class ServicesService {
         price: dto.price,
         priceType: dto.priceType || "per_hour",
         imageUrls: dto.imageUrls || [],
-        scope: (dto.scope as any) || "CAMPUS",
+        scope: (dto.scope as PostScope | undefined) ?? PostScope.CAMPUS,
         campusId: dto.campusId,
         dormId: dto.dormId,
         providerId: provider.id,
@@ -184,7 +191,7 @@ export class ServicesService {
 
   async getServices(query: ServiceQueryDto) {
     const limit = Number(query.limit) || 20;
-    const where: any = { isActive: true };
+    const where: Prisma.ServiceListingWhereInput = { isActive: true };
 
     if (query.category) {
       where.category = query.category;
@@ -422,9 +429,9 @@ export class ServicesService {
     }
 
     if (
-      dto.status === "CANCELLED" &&
+      dto.status === BookingStatus.CANCELLED &&
       !isClient &&
-      booking.status !== "PENDING"
+      booking.status !== PrismaBookingStatus.PENDING
     ) {
       throw new BadRequestException(
         "Only the client can cancel or provider during pending",
