@@ -25,6 +25,7 @@ interface JwtPayload {
 
 const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 60 * 60 * 1000;
+const DEFAULT_REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
@@ -70,6 +71,29 @@ export class AuthService {
     return this.configService.get<string>("APP_URL") ?? "http://localhost:5173";
   }
 
+  private refreshTtlMs(): number {
+    const days = Number(
+      this.configService.get<string>("REFRESH_TOKEN_TTL_DAYS") ?? "30",
+    );
+    return Number.isFinite(days) && days > 0
+      ? days * 24 * 60 * 60 * 1000
+      : DEFAULT_REFRESH_TTL_MS;
+  }
+
+  private async issueTokens(user: {
+    id: string;
+    email: string;
+    isAdmin: boolean;
+  }): Promise<ResponseDto> {
+    const token = this.generateToken(user.id, user.email, user.isAdmin);
+    const refreshToken = await this.createAuthToken(
+      user.id,
+      TokenPurpose.REFRESH,
+      this.refreshTtlMs(),
+    );
+    return { token, refreshToken };
+  }
+
   async validateToken(payload: JwtPayload): Promise<UserResponseDto> {
     try {
       const user = await this.userService.findByIdMetadata(payload.sub);
@@ -108,8 +132,7 @@ export class AuthService {
       );
     }
 
-    const token = this.generateToken(user.id, user.email, user.isAdmin);
-    return { token };
+    return this.issueTokens(user);
   }
 
   async signUp(registerDto: RegisterDto): Promise<{ message: string }> {
@@ -148,7 +171,7 @@ export class AuthService {
       data: { usedAt: new Date() },
     });
 
-    return { token: this.generateToken(user.id, user.email, user.isAdmin) };
+    return this.issueTokens(user);
   }
 
   async resendVerification(email: string): Promise<{ message: string }> {
@@ -209,8 +232,58 @@ export class AuthService {
       where: { id: authToken.id },
       data: { usedAt: new Date() },
     });
+    await this.database.authToken.updateMany({
+      where: {
+        userId: authToken.userId,
+        purpose: TokenPurpose.REFRESH,
+        usedAt: null,
+      },
+      data: { usedAt: new Date() },
+    });
 
     return { message: "Password has been reset. You can now log in." };
+  }
+
+  async refresh(refreshToken: string): Promise<ResponseDto> {
+    const authToken = await this.database.authToken.findUnique({
+      where: { tokenHash: this.hashToken(refreshToken) },
+    });
+    if (
+      !authToken ||
+      authToken.purpose !== TokenPurpose.REFRESH ||
+      authToken.usedAt !== null ||
+      authToken.expiresAt < new Date()
+    ) {
+      throw new UnauthorizedException("Invalid or expired refresh token");
+    }
+
+    const user = await this.userService.findById(authToken.userId);
+    if (!user) {
+      throw new UnauthorizedException("User not found");
+    }
+    if (user.isBanned) {
+      throw new UnauthorizedException("Account suspended");
+    }
+
+    await this.database.authToken.update({
+      where: { id: authToken.id },
+      data: { usedAt: new Date() },
+    });
+
+    return this.issueTokens(user);
+  }
+
+  async logout(refreshToken: string): Promise<{ success: boolean }> {
+    const authToken = await this.database.authToken.findUnique({
+      where: { tokenHash: this.hashToken(refreshToken) },
+    });
+    if (authToken && authToken.purpose === TokenPurpose.REFRESH) {
+      await this.database.authToken.update({
+        where: { id: authToken.id },
+        data: { usedAt: authToken.usedAt ?? new Date() },
+      });
+    }
+    return { success: true };
   }
 
   async getProfile(userId: string): Promise<UserResponseDto> {

@@ -24,6 +24,7 @@ import { AuthGuard as JwtAuthGuard } from "./auth.guard";
 import { AuthService } from "./auth.service";
 import { ForgotPasswordDto } from "./dto/forgot-password.dto";
 import { LoginDto } from "./dto/login.dto";
+import { RefreshTokenDto } from "./dto/refresh-token.dto";
 import { ResetPasswordDto } from "./dto/reset-password.dto";
 import { ResponseDto } from "./dto/response.dto";
 import { VerifyEmailDto } from "./dto/verify-email.dto";
@@ -106,6 +107,24 @@ export class AuthController {
     @Body() dto: ResetPasswordDto,
   ): Promise<{ message: string }> {
     return this.authService.resetPassword(dto.token, dto.password);
+  }
+
+  @Post("refresh")
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @ApiOperation({ summary: "Exchange a refresh token for new tokens" })
+  @ApiResponse({ status: 200, description: "New access + refresh tokens" })
+  @ApiResponse({ status: 401, description: "Invalid or expired refresh token" })
+  async refresh(@Body() dto: RefreshTokenDto): Promise<ResponseDto> {
+    return this.authService.refresh(dto.refreshToken);
+  }
+
+  @Post("logout")
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @ApiOperation({ summary: "Revoke a refresh token" })
+  async logout(@Body() dto: RefreshTokenDto): Promise<{ success: boolean }> {
+    return this.authService.logout(dto.refreshToken);
   }
 
   @Get("me")
