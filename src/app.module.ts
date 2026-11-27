@@ -21,6 +21,7 @@ import { LeaderboardModule } from "./leaderboard/leaderboard.module";
 import { LocationsModule } from "./locations/locations.module";
 import { MailModule } from "./mail/mail.module";
 import { MarketplaceModule } from "./marketplace/marketplace.module";
+import { MembershipModule } from "./membership/membership.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { PostsModule } from "./posts/posts.module";
 import { ReviewsModule } from "./reviews/reviews.module";
@@ -44,6 +45,7 @@ import { UserModule } from "./user/user.module";
     ]),
     DatabaseModule,
     MailModule,
+    MembershipModule,
     UserModule,
     AuthModule,
     LocationsModule,

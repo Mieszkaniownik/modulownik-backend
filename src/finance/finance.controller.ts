@@ -12,6 +12,7 @@ import {
 
 import { AuthGuard } from "../auth/auth.guard";
 import { CurrentUser } from "../auth/decorators";
+import { ModuleMembershipGuard } from "../membership/module-membership.guard";
 import {
   BalanceQueryDto,
   CreateBudgetDto,
@@ -25,7 +26,7 @@ import {
 import { FinanceService } from "./finance.service";
 
 @Controller("finance")
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, ModuleMembershipGuard)
 export class FinanceController {
   constructor(private readonly financeService: FinanceService) {}
 
@@ -38,13 +39,19 @@ export class FinanceController {
   }
 
   @Get("expenses")
-  getExpenses(@Query() query: ExpenseQueryDto) {
-    return this.financeService.getExpenses(query);
+  getExpenses(
+    @Query() query: ExpenseQueryDto,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.financeService.getExpenses(query, user.userId);
   }
 
   @Get("expenses/:id")
-  getExpenseById(@Param("id") id: string) {
-    return this.financeService.getExpenseById(id);
+  getExpenseById(
+    @Param("id") id: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.financeService.getExpenseById(id, user.userId);
   }
 
   @Patch("expenses/:id")

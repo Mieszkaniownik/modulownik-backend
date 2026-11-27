@@ -12,6 +12,7 @@ import {
 
 import { AuthGuard } from "../auth/auth.guard";
 import { CurrentUser } from "../auth/decorators";
+import { ModuleMembershipGuard } from "../membership/module-membership.guard";
 import {
   CreateShoppingItemDto,
   CreateShoppingListDto,
@@ -25,7 +26,7 @@ import {
 import { ShoppingService } from "./shopping.service";
 
 @Controller("shopping")
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, ModuleMembershipGuard)
 export class ShoppingController {
   constructor(private readonly shoppingService: ShoppingService) {}
 

@@ -12,6 +12,7 @@ import {
 
 import { AuthGuard } from "../auth/auth.guard";
 import { CurrentUser } from "../auth/decorators";
+import { ModuleMembershipGuard } from "../membership/module-membership.guard";
 import { ChoresService } from "./chores.service";
 import {
   AssignChoreDto,
@@ -24,7 +25,7 @@ import {
 } from "./dto";
 
 @Controller("chores")
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, ModuleMembershipGuard)
 export class ChoresController {
   constructor(private readonly choresService: ChoresService) {}
 

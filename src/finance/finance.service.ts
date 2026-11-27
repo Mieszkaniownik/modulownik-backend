@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   BalanceQueryDto,
   CreateBudgetDto,
@@ -27,7 +28,10 @@ const userSelect = {
 
 @Injectable()
 export class FinanceService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createExpense(dto: CreateExpenseDto, userId: string) {
     const expense = await this.db.expense.create({
@@ -98,13 +102,23 @@ export class FinanceService {
     return this.getExpenseById(expense.id);
   }
 
-  async getExpenses(query: ExpenseQueryDto) {
+  async getExpenses(query: ExpenseQueryDto, userId?: string) {
     const where: any = {};
 
     if (query.moduleId) where.moduleId = query.moduleId;
     if (query.paidById) where.paidById = query.paidById;
     if (query.category) where.category = query.category;
     if (query.type) where.type = query.type;
+
+    if (!query.moduleId && userId) {
+      if (!(await this.membership.isAdmin(userId))) {
+        const userModuleId = await this.membership.getUserModuleId(userId);
+        if (!userModuleId) {
+          return [];
+        }
+        where.moduleId = userModuleId;
+      }
+    }
 
     if (query.startDate || query.endDate) {
       where.date = {};
@@ -127,7 +141,7 @@ export class FinanceService {
     });
   }
 
-  async getExpenseById(id: string) {
+  async getExpenseById(id: string, userId?: string) {
     const expense = await this.db.expense.findUnique({
       where: { id },
       include: {
@@ -143,6 +157,17 @@ export class FinanceService {
 
     if (!expense) {
       throw new NotFoundException("Expense not found");
+    }
+
+    if (userId) {
+      if (expense.moduleId) {
+        await this.membership.assertModuleMember(userId, expense.moduleId);
+      } else if (
+        expense.paidById !== userId &&
+        !(await this.membership.isAdmin(userId))
+      ) {
+        throw new ForbiddenException("You do not have access to this expense");
+      }
     }
 
     return expense;

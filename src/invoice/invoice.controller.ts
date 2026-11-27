@@ -12,6 +12,7 @@ import {
 
 import { AuthGuard } from "../auth/auth.guard";
 import { CurrentUser } from "../auth/decorators";
+import { ModuleMembershipGuard } from "../membership/module-membership.guard";
 import {
   CreateInvoiceDto,
   CreateInvoiceItemDto,
@@ -24,7 +25,7 @@ import {
 import { InvoiceService } from "./invoice.service";
 
 @Controller("invoices")
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, ModuleMembershipGuard)
 export class InvoiceController {
   constructor(private readonly invoiceService: InvoiceService) {}
 
@@ -37,13 +38,19 @@ export class InvoiceController {
   }
 
   @Get()
-  getInvoices(@Query() query: InvoiceQueryDto) {
-    return this.invoiceService.getInvoices(query);
+  getInvoices(
+    @Query() query: InvoiceQueryDto,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.invoiceService.getInvoices(query, user.userId);
   }
 
   @Get(":id")
-  getInvoiceById(@Param("id") id: string) {
-    return this.invoiceService.getInvoiceById(id);
+  getInvoiceById(
+    @Param("id") id: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.invoiceService.getInvoiceById(id, user.userId);
   }
 
   @Patch(":id")

@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   CreateInvoiceDto,
   CreateInvoiceItemDto,
@@ -29,7 +30,10 @@ const userSelect = {
 
 @Injectable()
 export class InvoiceService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createInvoice(dto: CreateInvoiceDto, userId: string) {
     const { items, ...invoiceData } = dto;
@@ -69,12 +73,22 @@ export class InvoiceService {
     return invoice;
   }
 
-  async getInvoices(query: InvoiceQueryDto) {
+  async getInvoices(query: InvoiceQueryDto, userId?: string) {
     const where: any = {};
 
     if (query.moduleId) where.moduleId = query.moduleId;
     if (query.fromUserId) where.createdById = query.fromUserId;
     if (query.status) where.status = query.status;
+
+    if (!query.moduleId && userId) {
+      if (!(await this.membership.isAdmin(userId))) {
+        const userModuleId = await this.membership.getUserModuleId(userId);
+        if (!userModuleId) {
+          return [];
+        }
+        where.moduleId = userModuleId;
+      }
+    }
 
     return this.db.invoice.findMany({
       where,
@@ -90,7 +104,7 @@ export class InvoiceService {
     });
   }
 
-  async getInvoiceById(id: string) {
+  async getInvoiceById(id: string, userId?: string) {
     const invoice = await this.db.invoice.findUnique({
       where: { id },
       include: {
@@ -108,6 +122,10 @@ export class InvoiceService {
 
     if (!invoice) {
       throw new NotFoundException("Invoice not found");
+    }
+
+    if (userId) {
+      await this.membership.assertModuleMember(userId, invoice.moduleId);
     }
 
     const paidAmount = invoice.payments.reduce((sum, p) => sum + p.amount, 0);
