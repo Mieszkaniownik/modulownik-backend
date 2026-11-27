@@ -1,4 +1,9 @@
-import { Module, ValidationPipe } from "@nestjs/common";
+import {
+  MiddlewareConsumer,
+  Module,
+  NestModule,
+  ValidationPipe,
+} from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { APP_GUARD, APP_PIPE } from "@nestjs/core";
 import { ScheduleModule } from "@nestjs/schedule";
@@ -12,6 +17,7 @@ import { AuthModule } from "./auth/auth.module";
 import { BlocksModule } from "./blocks/blocks.module";
 import { ChatModule } from "./chat/chat.module";
 import { ChoresModule } from "./chores/chores.module";
+import { RequestLoggerMiddleware } from "./common/request-logger.middleware";
 import { ThrottlerBehindProxyGuard } from "./common/throttler-behind-proxy.guard";
 import { DatabaseModule } from "./database/database.module";
 import { EventsModule } from "./events/events.module";
@@ -93,4 +99,8 @@ import { UserModule } from "./user/user.module";
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(RequestLoggerMiddleware).forRoutes("*");
+  }
+}
