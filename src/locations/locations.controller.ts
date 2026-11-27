@@ -86,6 +86,12 @@ export class LocationsController {
   }
 
   @Public()
+  @Get("floors/:floorId/modules")
+  async getModulesByFloor(@Param("floorId") floorId: string) {
+    return this.locationsService.getModulesByFloor(floorId);
+  }
+
+  @Public()
   @Get("modules/:id")
   async getModuleById(@Param("id") id: string) {
     return this.locationsService.getModuleById(id);
@@ -95,6 +101,12 @@ export class LocationsController {
   @Post("modules")
   async createModule(@Body() dto: CreateModuleDto) {
     return this.locationsService.createModule(dto);
+  }
+
+  @Public()
+  @Get("modules/:moduleId/rooms")
+  async getRoomsByModule(@Param("moduleId") moduleId: string) {
+    return this.locationsService.getRoomsByModule(moduleId);
   }
 
   @Public()
