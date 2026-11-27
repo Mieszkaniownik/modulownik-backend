@@ -1,8 +1,17 @@
+import { TokenPurpose } from "@prisma/client";
 import { compare } from "bcrypt";
+import { createHash, randomBytes } from "crypto";
 
-import { Injectable, UnauthorizedException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  UnauthorizedException,
+} from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 
+import { DatabaseService } from "../database/database.service";
+import { MailService } from "../mail/mail.service";
 import { RegisterDto } from "../user/dto/register.dto";
 import { UserResponseDto } from "../user/dto/user-response.dto";
 import { UserService } from "../user/user.service";
@@ -14,11 +23,17 @@ interface JwtPayload {
   isAdmin: boolean;
 }
 
+const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
+const RESET_TTL_MS = 60 * 60 * 1000;
+
 @Injectable()
 export class AuthService {
   constructor(
     private readonly userService: UserService,
     private readonly jwtService: JwtService,
+    private readonly database: DatabaseService,
+    private readonly mailService: MailService,
+    private readonly configService: ConfigService,
   ) {}
 
   private generateToken(
@@ -28,6 +43,31 @@ export class AuthService {
   ): string {
     const payload: JwtPayload = { sub: userId, email, isAdmin };
     return this.jwtService.sign(payload);
+  }
+
+  private hashToken(token: string): string {
+    return createHash("sha256").update(token).digest("hex");
+  }
+
+  private async createAuthToken(
+    userId: string,
+    purpose: TokenPurpose,
+    ttlMs: number,
+  ): Promise<string> {
+    const token = randomBytes(32).toString("hex");
+    await this.database.authToken.create({
+      data: {
+        tokenHash: this.hashToken(token),
+        purpose,
+        userId,
+        expiresAt: new Date(Date.now() + ttlMs),
+      },
+    });
+    return token;
+  }
+
+  private appUrl(): string {
+    return this.configService.get<string>("APP_URL") ?? "http://localhost:5173";
   }
 
   async validateToken(payload: JwtPayload): Promise<UserResponseDto> {
@@ -56,14 +96,115 @@ export class AuthService {
       throw new UnauthorizedException("Invalid credentials");
     }
 
+    if (!user.isVerified) {
+      throw new UnauthorizedException(
+        "Email not verified. Check your inbox for a verification link.",
+      );
+    }
+
     const token = this.generateToken(user.id, user.email, user.isAdmin);
     return { token };
   }
 
-  async signUp(registerDto: RegisterDto): Promise<ResponseDto> {
+  async signUp(registerDto: RegisterDto): Promise<{ message: string }> {
     const user = await this.userService.create(registerDto);
-    const token = this.generateToken(user.id, user.email, user.isAdmin);
-    return { token };
+
+    const token = await this.createAuthToken(
+      user.id,
+      TokenPurpose.EMAIL_VERIFICATION,
+      VERIFICATION_TTL_MS,
+    );
+    const link = `${this.appUrl()}/verify-email?token=${token}`;
+    await this.mailService.sendVerificationEmail(user.email, link);
+
+    return {
+      message:
+        "Account created. Check your inbox to verify your email address.",
+    };
+  }
+
+  async verifyEmail(token: string): Promise<ResponseDto> {
+    const authToken = await this.database.authToken.findUnique({
+      where: { tokenHash: this.hashToken(token) },
+    });
+    if (
+      !authToken ||
+      authToken.purpose !== TokenPurpose.EMAIL_VERIFICATION ||
+      authToken.usedAt !== null ||
+      authToken.expiresAt < new Date()
+    ) {
+      throw new BadRequestException("Invalid or expired verification token");
+    }
+
+    const user = await this.userService.verifyUser(authToken.userId);
+    await this.database.authToken.update({
+      where: { id: authToken.id },
+      data: { usedAt: new Date() },
+    });
+
+    return { token: this.generateToken(user.id, user.email, user.isAdmin) };
+  }
+
+  async resendVerification(email: string): Promise<{ message: string }> {
+    const user = await this.userService.findOne(email);
+    if (!user) {
+      return { message: "If the email exists, a verification link was sent." };
+    }
+    if (user.isVerified) {
+      return { message: "Email already verified." };
+    }
+
+    const token = await this.createAuthToken(
+      user.id,
+      TokenPurpose.EMAIL_VERIFICATION,
+      VERIFICATION_TTL_MS,
+    );
+    const link = `${this.appUrl()}/verify-email?token=${token}`;
+    await this.mailService.sendVerificationEmail(user.email, link);
+
+    return { message: "If the email exists, a verification link was sent." };
+  }
+
+  async forgotPassword(email: string): Promise<{ message: string }> {
+    const user = await this.userService.findOne(email);
+    if (!user) {
+      return { message: "If the email exists, a reset link was sent." };
+    }
+
+    const token = await this.createAuthToken(
+      user.id,
+      TokenPurpose.PASSWORD_RESET,
+      RESET_TTL_MS,
+    );
+    const link = `${this.appUrl()}/reset-password?token=${token}`;
+    await this.mailService.sendPasswordResetEmail(user.email, link);
+
+    return { message: "If the email exists, a reset link was sent." };
+  }
+
+  async resetPassword(
+    token: string,
+    password: string,
+  ): Promise<{ message: string }> {
+    const authToken = await this.database.authToken.findUnique({
+      where: { tokenHash: this.hashToken(token) },
+    });
+    if (
+      !authToken ||
+      authToken.purpose !== TokenPurpose.PASSWORD_RESET ||
+      authToken.usedAt !== null ||
+      authToken.expiresAt < new Date()
+    ) {
+      throw new BadRequestException("Invalid or expired reset token");
+    }
+
+    await this.userService.setPassword(authToken.userId, password);
+    await this.database.authToken.update({
+      where: { id: authToken.id },
+      data: { usedAt: new Date() },
+    });
+
+    return { message: "Password has been reset. You can now log in." };
   }
 
   async getProfile(userId: string): Promise<UserResponseDto> {

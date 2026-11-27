@@ -153,6 +153,15 @@ export class UserService {
     return userToResponseDto(user);
   }
 
+  async setPassword(id: string, password: string): Promise<UserResponseDto> {
+    const passwordHash = await hash(password, 10);
+    const user = await this.database.user.update({
+      where: { id },
+      data: { passwordHash },
+    });
+    return userToResponseDto(user);
+  }
+
   async setAdmin(id: string, isAdmin: boolean): Promise<UserResponseDto> {
     const user = await this.database.user.update({
       where: { id },

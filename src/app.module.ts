@@ -17,6 +17,7 @@ import { InvoiceModule } from "./invoice/invoice.module";
 import { IssuesModule } from "./issues/issues.module";
 import { LeaderboardModule } from "./leaderboard/leaderboard.module";
 import { LocationsModule } from "./locations/locations.module";
+import { MailModule } from "./mail/mail.module";
 import { MarketplaceModule } from "./marketplace/marketplace.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { PostsModule } from "./posts/posts.module";
@@ -33,6 +34,7 @@ import { UserModule } from "./user/user.module";
       envFilePath: ".env",
     }),
     DatabaseModule,
+    MailModule,
     UserModule,
     AuthModule,
     LocationsModule,
