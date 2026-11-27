@@ -130,6 +130,18 @@ export class UploadService {
     return true;
   }
 
+  async deleteAllForUser(userId: string): Promise<number> {
+    const uploads = await this.db.upload.findMany({
+      where: { userId },
+      select: { id: true, filename: true },
+    });
+    for (const upload of uploads) {
+      this.safeUnlink(join(this.uploadDir, upload.filename));
+    }
+    await this.db.upload.deleteMany({ where: { userId } });
+    return uploads.length;
+  }
+
   private async enforceQuota(userId: string): Promise<void> {
     const userUploads = await this.db.upload.findMany({
       where: { userId },
