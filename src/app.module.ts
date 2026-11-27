@@ -8,6 +8,7 @@ import { AlertsModule } from "./alerts/alerts.module";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 import { AuthModule } from "./auth/auth.module";
+import { BlocksModule } from "./blocks/blocks.module";
 import { ChatModule } from "./chat/chat.module";
 import { ChoresModule } from "./chores/chores.module";
 import { ThrottlerBehindProxyGuard } from "./common/throttler-behind-proxy.guard";
@@ -48,6 +49,7 @@ import { UserModule } from "./user/user.module";
     MailModule,
     MembershipModule,
     AdminModule,
+    BlocksModule,
     UserModule,
     AuthModule,
     LocationsModule,
