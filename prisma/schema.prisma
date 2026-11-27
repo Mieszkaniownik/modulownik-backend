@@ -176,6 +176,7 @@ model User {
   alertVerifications AlertVerification[]
 
   authTokens AuthToken[]
+  uploads    Upload[]
 }
 
 enum PostType {
@@ -1258,4 +1259,18 @@ model AuthToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, purpose])
+}
+
+model Upload {
+  id           String   @id @default(cuid())
+  filename     String   @unique
+  originalName String?
+  mimeType     String
+  size         Int
+  userId       String
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
