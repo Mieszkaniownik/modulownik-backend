@@ -84,6 +84,8 @@ export class AdminService {
         author: { select: userSelect },
         reportedUser: { select: userSelect },
         post: { select: { id: true, title: true, content: true } },
+        comment: { select: { id: true, content: true } },
+        message: { select: { id: true, content: true } },
       },
       orderBy: { createdAt: "desc" },
       take: 200,
@@ -116,6 +118,15 @@ export class AdminService {
     return { deleted: true };
   }
 
+  async deleteMessage(id: string) {
+    const message = await this.db.message.findUnique({ where: { id } });
+    if (!message) {
+      throw new NotFoundException("Message not found");
+    }
+    await this.db.message.delete({ where: { id } });
+    return { deleted: true };
+  }
+
   async deleteMarketItem(id: string) {
     const item = await this.db.marketItem.findUnique({ where: { id } });
     if (!item) {
@@ -133,6 +144,8 @@ export class AdminService {
         description: data.description,
         reportedUserId: data.reportedUserId,
         postId: data.postId,
+        commentId: data.commentId,
+        messageId: data.messageId,
       },
     });
   }

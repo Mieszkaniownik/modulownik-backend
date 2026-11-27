@@ -5,6 +5,10 @@
 `scripts/backup.sh` dumps the Postgres database (gzip) and archives the
 `uploads/` volume. It keeps the 7 most recent copies of each.
 
+> The `pg_dump` client must be the **same major version as the server** (it
+> refuses to dump a newer server). On Ubuntu install `postgresql-client-17`
+> from the PGDG apt repository when the server is Postgres 17.
+
 ```bash
 DATABASE_URL=postgresql://... ./scripts/backup.sh /var/backups/modulownik
 ```
@@ -20,6 +24,10 @@ and integrity-checked (`gunzip -t`) by the script.
 
 ## Restore (tested)
 
+Restore into a **fresh, empty** database (the dump recreates the schema; it does
+not drop existing objects). Verified in the workspace: backup → restore into a
+scratch database → row counts match the source, with no errors.
+
 ```bash
 # 1. Stop the backend to avoid writes during restore.
 # 2. Restore into an empty database (or a scratch one first):
@@ -29,6 +37,9 @@ DATABASE_URL=postgresql://... ./scripts/restore.sh \
 # 3. Run migrations to be safe, then start the backend:
 npx prisma migrate deploy
 ```
+
+If you must restore over a live database, drop and recreate it first, or dump
+with `pg_dump --clean --if-exists`.
 
 Always test a restore on a scratch database before relying on a backup.
 

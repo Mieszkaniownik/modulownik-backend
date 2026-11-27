@@ -1,6 +1,11 @@
 import { Observable } from "rxjs";
 
-import { ExecutionContext, Injectable } from "@nestjs/common";
+import {
+  ExecutionContext,
+  HttpException,
+  Injectable,
+  UnauthorizedException,
+} from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { AuthGuard as PassportAuthGuard } from "@nestjs/passport";
 
@@ -41,7 +46,10 @@ export class AuthGuard extends PassportAuthGuard("jwt") {
     }
 
     if (error !== null || user === false) {
-      throw error ?? new Error("Unauthorized");
+      if (error instanceof HttpException) {
+        throw error;
+      }
+      throw new UnauthorizedException(error?.message ?? "Unauthorized");
     }
     return user;
   }
