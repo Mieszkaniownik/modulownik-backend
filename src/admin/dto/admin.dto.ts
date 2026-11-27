@@ -44,4 +44,16 @@ export class CreateReportDto {
   @IsString()
   @IsNotEmpty()
   postId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  commentId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  messageId?: string;
 }

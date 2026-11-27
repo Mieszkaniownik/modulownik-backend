@@ -69,6 +69,11 @@ export class AdminController {
     return this.adminService.deleteComment(id);
   }
 
+  @Delete("messages/:id")
+  deleteMessage(@Param("id") id: string) {
+    return this.adminService.deleteMessage(id);
+  }
+
   @Delete("market-items/:id")
   deleteMarketItem(@Param("id") id: string) {
     return this.adminService.deleteMarketItem(id);
