@@ -102,6 +102,12 @@ export class AuthService {
       );
     }
 
+    if (user.isBanned) {
+      throw new UnauthorizedException(
+        "This account has been suspended. Contact the moderators.",
+      );
+    }
+
     const token = this.generateToken(user.id, user.email, user.isAdmin);
     return { token };
   }

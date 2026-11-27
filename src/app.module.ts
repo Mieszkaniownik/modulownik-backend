@@ -3,6 +3,7 @@ import { ConfigModule } from "@nestjs/config";
 import { APP_GUARD, APP_PIPE } from "@nestjs/core";
 import { ThrottlerModule } from "@nestjs/throttler";
 
+import { AdminModule } from "./admin/admin.module";
 import { AlertsModule } from "./alerts/alerts.module";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
@@ -46,6 +47,7 @@ import { UserModule } from "./user/user.module";
     DatabaseModule,
     MailModule,
     MembershipModule,
+    AdminModule,
     UserModule,
     AuthModule,
     LocationsModule,

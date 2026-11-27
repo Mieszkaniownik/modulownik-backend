@@ -112,6 +112,7 @@ model User {
   yearOfStudy  Int?
   isVerified   Boolean  @default(false)
   isAdmin      Boolean  @default(false)
+  isBanned     Boolean  @default(false)
   points       Int      @default(0) // Gamification points
   roomId       String? // Current room assignment
   createdAt    DateTime @default(now())
