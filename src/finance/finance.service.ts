@@ -82,17 +82,15 @@ export class FinanceService {
         if (moduleMembers.length > 0) {
           const splitAmount = dto.amount / moduleMembers.length;
           await Promise.all(
-            moduleMembers
-              .filter((m) => m.id !== userId) // Don't split to payer
-              .map((member) =>
-                this.db.expenseSplit.create({
-                  data: {
-                    expenseId: expense.id,
-                    userId: member.id,
-                    amount: splitAmount,
-                  },
-                }),
-              ),
+            moduleMembers.map((member) =>
+              this.db.expenseSplit.create({
+                data: {
+                  expenseId: expense.id,
+                  userId: member.id,
+                  amount: splitAmount,
+                },
+              }),
+            ),
           );
         }
       }
