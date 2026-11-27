@@ -16,6 +16,7 @@ import {
   ApiResponse,
   ApiTags,
 } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
 
 import { RegisterDto } from "../user/dto/register.dto";
 import { UserResponseDto } from "../user/dto/user-response.dto";
@@ -38,6 +39,7 @@ export class AuthController {
 
   @Post("login")
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: "Log in with an existing account" })
   @ApiResponse({ status: 200, description: "Logged in successfully" })
   @ApiResponse({ status: 401, description: "Invalid credentials" })
@@ -47,6 +49,7 @@ export class AuthController {
 
   @Post("register")
   @HttpCode(HttpStatus.CREATED)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({
     summary: "Create a new account (email verification required)",
   })
@@ -65,6 +68,7 @@ export class AuthController {
 
   @Post("verify-email")
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: "Verify email address using a token" })
   @ApiResponse({ status: 200, description: "Email verified, returns a token" })
   @ApiResponse({ status: 400, description: "Invalid or expired token" })
@@ -74,6 +78,7 @@ export class AuthController {
 
   @Post("resend-verification")
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({ summary: "Resend the email verification link" })
   async resendVerification(
     @Body() dto: ForgotPasswordDto,
@@ -83,6 +88,7 @@ export class AuthController {
 
   @Post("forgot-password")
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({ summary: "Request a password reset link" })
   async forgotPassword(
     @Body() dto: ForgotPasswordDto,
@@ -92,6 +98,7 @@ export class AuthController {
 
   @Post("reset-password")
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({ summary: "Reset password using a token" })
   @ApiResponse({ status: 200, description: "Password reset successfully" })
   @ApiResponse({ status: 400, description: "Invalid or expired token" })

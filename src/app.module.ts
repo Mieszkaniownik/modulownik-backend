@@ -1,6 +1,7 @@
 import { Module, ValidationPipe } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
-import { APP_PIPE } from "@nestjs/core";
+import { APP_GUARD, APP_PIPE } from "@nestjs/core";
+import { ThrottlerModule } from "@nestjs/throttler";
 
 import { AlertsModule } from "./alerts/alerts.module";
 import { AppController } from "./app.controller";
@@ -8,6 +9,7 @@ import { AppService } from "./app.service";
 import { AuthModule } from "./auth/auth.module";
 import { ChatModule } from "./chat/chat.module";
 import { ChoresModule } from "./chores/chores.module";
+import { ThrottlerBehindProxyGuard } from "./common/throttler-behind-proxy.guard";
 import { DatabaseModule } from "./database/database.module";
 import { EventsModule } from "./events/events.module";
 import { FinanceModule } from "./finance/finance.module";
@@ -33,6 +35,13 @@ import { UserModule } from "./user/user.module";
       isGlobal: true,
       envFilePath: ".env",
     }),
+    ThrottlerModule.forRoot([
+      {
+        name: "default",
+        ttl: 60_000,
+        limit: 100,
+      },
+    ]),
     DatabaseModule,
     MailModule,
     UserModule,
@@ -59,6 +68,10 @@ import { UserModule } from "./user/user.module";
   controllers: [AppController],
   providers: [
     AppService,
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerBehindProxyGuard,
+    },
     {
       provide: APP_PIPE,
       useValue: new ValidationPipe({
