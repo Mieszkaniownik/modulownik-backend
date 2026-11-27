@@ -68,7 +68,7 @@ export class ChoresService {
     return this.getChoreById(chore.id);
   }
 
-  async getChores(query: ChoreQueryDto) {
+  getChores(query: ChoreQueryDto) {
     return this.db.chore.findMany({
       where: {
         moduleId: query.moduleId,
@@ -188,7 +188,7 @@ export class ChoresService {
   }
 
   async assignChore(choreId: string, dto: AssignChoreDto) {
-    const chore = await this.getChoreById(choreId);
+    await this.getChoreById(choreId);
 
     const maxOrder = await this.db.choreAssignment.aggregate({
       where: { choreId },
@@ -226,16 +226,18 @@ export class ChoresService {
       orderBy: { order: "asc" },
     });
 
-    if (assignments.length === 0) return;
+    if (assignments.length === 0) {
+      return;
+    }
 
     const currentIndex = assignments.findIndex((a) => a.isCurrently);
     const nextIndex = (currentIndex + 1) % assignments.length;
 
     await this.db.$transaction(
-      assignments.map((a, i) =>
+      assignments.map((a, index) =>
         this.db.choreAssignment.update({
           where: { id: a.id },
-          data: { isCurrently: i === nextIndex },
+          data: { isCurrently: index === nextIndex },
         }),
       ),
     );
@@ -284,7 +286,7 @@ export class ChoresService {
     return log;
   }
 
-  async getChoreLogs(choreId: string, limit = 50) {
+  getChoreLogs(choreId: string, limit = 50) {
     return this.db.choreLog.findMany({
       where: { choreId },
       include: {
@@ -337,7 +339,7 @@ export class ChoresService {
     return stats;
   }
 
-  async createModuleMessage(dto: CreateModuleMessageDto, userId: string) {
+  createModuleMessage(dto: CreateModuleMessageDto, userId: string) {
     return this.db.moduleMessage.create({
       data: {
         content: dto.content,
@@ -445,7 +447,7 @@ export class ChoresService {
     });
   }
 
-  async resolveModuleMessage(messageId: string, userId: string) {
+  async resolveModuleMessage(messageId: string, _userId: string) {
     const message = await this.db.moduleMessage.findUnique({
       where: { id: messageId },
     });

@@ -15,12 +15,12 @@ export class MailService {
       port: Number(this.configService.get<string>("SMTP_PORT") ?? "1025"),
       secure: false,
       auth:
-        this.configService.get<string>("SMTP_USER") !== undefined
-          ? {
+        this.configService.get<string>("SMTP_USER") === undefined
+          ? undefined
+          : {
               user: this.configService.get<string>("SMTP_USER") ?? "",
               pass: this.configService.get<string>("SMTP_PASS") ?? "",
-            }
-          : undefined,
+            },
     });
     this.from =
       this.configService.get<string>("MAIL_FROM") ??
@@ -35,7 +35,7 @@ export class MailService {
     }
   }
 
-  sendVerificationEmail(to: string, link: string): Promise<void> {
+  async sendVerificationEmail(to: string, link: string): Promise<void> {
     return this.sendMail(
       to,
       "Potwierdź swój adres e-mail w Modułowniku",
@@ -43,7 +43,7 @@ export class MailService {
     );
   }
 
-  sendPasswordResetEmail(to: string, link: string): Promise<void> {
+  async sendPasswordResetEmail(to: string, link: string): Promise<void> {
     return this.sendMail(
       to,
       "Reset hasła w Modułowniku",

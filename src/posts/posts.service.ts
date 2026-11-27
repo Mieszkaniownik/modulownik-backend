@@ -19,7 +19,7 @@ export class PostsService {
   constructor(private readonly database: DatabaseService) {}
 
   async createPost(authorId: string, dto: CreatePostDto) {
-    await this.validateScope(dto);
+    this.validateScope(dto);
 
     const post = await this.database.post.create({
       data: {
@@ -43,7 +43,7 @@ export class PostsService {
     return this.formatPost(post);
   }
 
-  async getFeed(query: FeedQueryDto, userId?: string) {
+  async getFeed(query: FeedQueryDto, _userId?: string) {
     const limit = Number(query.limit) || 20;
 
     const where: Record<string, unknown> = {};
@@ -306,7 +306,7 @@ export class PostsService {
     return post;
   }
 
-  private async validateScope(dto: CreatePostDto) {
+  private validateScope(dto: CreatePostDto) {
     switch (dto.scope) {
       case PostScope.CAMPUS: {
         if (!dto.campusId) {

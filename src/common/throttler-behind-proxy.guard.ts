@@ -1,23 +1,22 @@
 import { Injectable } from "@nestjs/common";
-import type { ExecutionContext } from "@nestjs/common";
 import { ThrottlerGuard } from "@nestjs/throttler";
 
 @Injectable()
 export class ThrottlerBehindProxyGuard extends ThrottlerGuard {
-  protected async getTracker(
-    req: Record<string, unknown> & {
+  protected getTracker(
+    request: Record<string, unknown> & {
       headers: Record<string, unknown>;
       ip?: string;
     },
   ): Promise<string> {
-    const cfIp = req.headers["cf-connecting-ip"];
+    const cfIp = request.headers["cf-connecting-ip"];
     if (typeof cfIp === "string" && cfIp.length > 0) {
-      return cfIp;
+      return Promise.resolve(cfIp);
     }
-    const xff = req.headers["x-forwarded-for"];
+    const xff = request.headers["x-forwarded-for"];
     if (typeof xff === "string" && xff.length > 0) {
-      return xff.split(",")[0].trim();
+      return Promise.resolve(xff.split(",")[0].trim());
     }
-    return req.ip ?? "unknown";
+    return Promise.resolve(request.ip ?? "unknown");
   }
 }

@@ -45,13 +45,13 @@ export class UploadController {
     if (!files || files.length === 0) {
       return { error: "No files uploaded" };
     }
-    const results: Array<{
+    const results: {
       filename: string;
       url: string;
       originalName: string;
       size: number;
       mimetype: string;
-    }> = [];
+    }[] = [];
     for (const file of files) {
       results.push(await this.uploadService.processFile(file, user.userId));
     }
@@ -65,7 +65,7 @@ export class UploadController {
     res.setHeader("Content-Security-Policy", "default-src 'none'");
     res.setHeader("Content-Disposition", "inline");
     res.type("image/webp");
-    return res.sendFile(filePath);
+    res.sendFile(filePath);
   }
 
   @UseGuards(JwtAuthGuard)

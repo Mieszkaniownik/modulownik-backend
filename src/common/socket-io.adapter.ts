@@ -1,7 +1,7 @@
 import type { ServerOptions } from "socket.io";
 
-import { INestApplicationContext } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
+import type { INestApplicationContext } from "@nestjs/common";
+import type { ConfigService } from "@nestjs/config";
 import { IoAdapter } from "@nestjs/platform-socket.io";
 
 function parseOrigins(value: string | undefined): string[] {

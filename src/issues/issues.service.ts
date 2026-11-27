@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -236,7 +235,7 @@ export class IssuesService {
         issueId_userId: { issueId, userId },
       },
     });
-    return { voted: !!vote };
+    return { voted: Boolean(vote) };
   }
 
   async addComment(
@@ -304,9 +303,15 @@ export class IssuesService {
 
   async getIssueStats(campusId?: string, dormId?: string, floorId?: string) {
     const where: any = {};
-    if (campusId) where.campusId = campusId;
-    if (dormId) where.dormId = dormId;
-    if (floorId) where.floorId = floorId;
+    if (campusId) {
+      where.campusId = campusId;
+    }
+    if (dormId) {
+      where.dormId = dormId;
+    }
+    if (floorId) {
+      where.floorId = floorId;
+    }
 
     const [open, inProgress, resolved, total] = await Promise.all([
       this.database.issue.count({ where: { ...where, status: "OPEN" } }),

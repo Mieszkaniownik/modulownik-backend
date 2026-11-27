@@ -34,12 +34,9 @@ async function createUser(
 
 describe("Authorization (e2e)", () => {
   let app: INestApplication<App>;
-  let moduleA: { id: string };
   let moduleB: { id: string };
-  let userA: { id: string };
   let userB: { id: string };
   let expenseB: { id: string };
-
   beforeAll(async () => {
     process.env.DATABASE_URL = process.env.DATABASE_URL_TEST ?? "";
 
@@ -50,7 +47,11 @@ describe("Authorization (e2e)", () => {
     app = moduleFixture.createNestApplication();
     app.setGlobalPrefix("api");
     app.useGlobalPipes(
-      new ValidationPipe({ transform: true, whitelist: true }),
+      new ValidationPipe({
+        transform: true,
+        whitelist: true,
+        forbidUnknownValues: true,
+      }),
     );
     await app.init();
 
@@ -73,21 +74,20 @@ describe("Authorization (e2e)", () => {
       const floor = await prisma.floor.create({
         data: { number: 0, dormId: dorm.id },
       });
-      const mod = await prisma.module.create({
+      const module_ = await prisma.module.create({
         data: { name, floorId: floor.id },
       });
       const room = await prisma.room.create({
-        data: { number: `${name}R1`, moduleId: mod.id },
+        data: { number: `${name}R1`, moduleId: module_.id },
       });
-      return { mod, room };
+      return { mod: module_, room };
     }
 
     const a = await buildModule("A");
     const b = await buildModule("B");
-    moduleA = a.mod;
     moduleB = b.mod;
 
-    userA = await createUser("usera@example.com", a.room.id);
+    await createUser("usera@example.com", a.room.id);
     userB = await createUser("userb@example.com", b.room.id);
 
     expenseB = await prisma.expense.create({

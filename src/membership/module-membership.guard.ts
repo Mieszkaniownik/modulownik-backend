@@ -14,15 +14,15 @@ interface AuthedRequest {
   body?: Record<string, unknown>;
 }
 
-function extractModuleId(req: AuthedRequest): string | undefined {
-  if (req.params.moduleId) {
-    return req.params.moduleId;
+function extractModuleId(request: AuthedRequest): string | undefined {
+  if (request.params.moduleId) {
+    return request.params.moduleId;
   }
-  if (req.query.moduleId) {
-    return req.query.moduleId;
+  if (request.query.moduleId) {
+    return request.query.moduleId;
   }
-  if (typeof req.body?.moduleId === "string") {
-    return req.body.moduleId;
+  if (typeof request.body?.moduleId === "string") {
+    return request.body.moduleId;
   }
   return undefined;
 }
@@ -32,13 +32,13 @@ export class ModuleMembershipGuard implements CanActivate {
   constructor(private readonly membership: MembershipService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const req = context.switchToHttp().getRequest<AuthedRequest>();
-    const userId = req.user?.sub;
+    const request = context.switchToHttp().getRequest<AuthedRequest>();
+    const userId = request.user?.sub;
     if (!userId) {
       throw new ForbiddenException("Authentication required");
     }
 
-    const moduleId = extractModuleId(req);
+    const moduleId = extractModuleId(request);
     if (!moduleId) {
       return true;
     }

@@ -76,18 +76,22 @@ export class InvoiceService {
   async getInvoices(query: InvoiceQueryDto, userId?: string) {
     const where: any = {};
 
-    if (query.moduleId) where.moduleId = query.moduleId;
-    if (query.fromUserId) where.createdById = query.fromUserId;
-    if (query.status) where.status = query.status;
+    if (query.moduleId) {
+      where.moduleId = query.moduleId;
+    }
+    if (query.fromUserId) {
+      where.createdById = query.fromUserId;
+    }
+    if (query.status) {
+      where.status = query.status;
+    }
 
-    if (!query.moduleId && userId) {
-      if (!(await this.membership.isAdmin(userId))) {
-        const userModuleId = await this.membership.getUserModuleId(userId);
-        if (!userModuleId) {
-          return [];
-        }
-        where.moduleId = userModuleId;
+    if (!query.moduleId && userId && !(await this.membership.isAdmin(userId))) {
+      const userModuleId = await this.membership.getUserModuleId(userId);
+      if (!userModuleId) {
+        return [];
       }
+      where.moduleId = userModuleId;
     }
 
     return this.db.invoice.findMany({
@@ -155,10 +159,18 @@ export class InvoiceService {
     }
 
     const updateData: any = {};
-    if (dto.title !== undefined) updateData.title = dto.title;
-    if (dto.description !== undefined) updateData.description = dto.description;
-    if (dto.dueDate !== undefined) updateData.dueDate = dto.dueDate;
-    if (dto.status !== undefined) updateData.status = dto.status;
+    if (dto.title !== undefined) {
+      updateData.title = dto.title;
+    }
+    if (dto.description !== undefined) {
+      updateData.description = dto.description;
+    }
+    if (dto.dueDate !== undefined) {
+      updateData.dueDate = dto.dueDate;
+    }
+    if (dto.status !== undefined) {
+      updateData.status = dto.status;
+    }
 
     return this.db.invoice.update({
       where: { id },
@@ -405,7 +417,7 @@ export class InvoiceService {
     return payment;
   }
 
-  async getPayments(invoiceId: string) {
+  getPayments(invoiceId: string) {
     return this.db.invoicePayment.findMany({
       where: { invoiceId },
       include: {

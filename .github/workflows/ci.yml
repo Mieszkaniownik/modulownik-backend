@@ -6,8 +6,32 @@ on:
   pull_request:
 
 jobs:
-  lint:
+  build:
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dev
+          POSTGRES_PASSWORD: dev
+          POSTGRES_DB: app_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dev"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://dev:dev@localhost:5432/app_test?schema=public
+      DATABASE_URL_TEST: postgresql://dev:dev@localhost:5432/app_test?schema=public
+      JWT_SECRET: ci-only-secret-key-that-is-long-enough-123456
+      SMTP_HOST: localhost
+      SMTP_PORT: 1025
+      APP_URL: http://localhost:5173
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,24 +53,21 @@ jobs:
 
       - name: Run prettier
         run: npm run format:check
-        if: always()
 
       - name: Run Lint
         run: npm run lint
-        if: always()
 
       - name: Check types
         run: npm run typecheck
-        if: always()
 
-      - name: Run tests
+      - name: Run unit tests
         run: npm test
-        if: always()
+
+      - name: Apply migrations
+        run: npx prisma migrate deploy
 
       - name: Run e2e tests
         run: npm run test:e2e
-        if: always()
 
       - name: Build
         run: npm run build
-        if: always()

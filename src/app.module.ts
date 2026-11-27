@@ -80,6 +80,7 @@ import { UserModule } from "./user/user.module";
         whitelist: true,
         transform: true,
         forbidNonWhitelisted: true,
+        forbidUnknownValues: true,
       }),
     },
   ],

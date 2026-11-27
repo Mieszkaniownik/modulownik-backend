@@ -30,7 +30,7 @@ export class InvoiceController {
   constructor(private readonly invoiceService: InvoiceService) {}
 
   @Post()
-  createInvoice(
+  async createInvoice(
     @Body() dto: CreateInvoiceDto,
     @CurrentUser() user: { userId: string },
   ) {
@@ -38,7 +38,7 @@ export class InvoiceController {
   }
 
   @Get()
-  getInvoices(
+  async getInvoices(
     @Query() query: InvoiceQueryDto,
     @CurrentUser() user: { userId: string },
   ) {
@@ -46,7 +46,7 @@ export class InvoiceController {
   }
 
   @Get(":id")
-  getInvoiceById(
+  async getInvoiceById(
     @Param("id") id: string,
     @CurrentUser() user: { userId: string },
   ) {
@@ -54,7 +54,7 @@ export class InvoiceController {
   }
 
   @Patch(":id")
-  updateInvoice(
+  async updateInvoice(
     @Param("id") id: string,
     @Body() dto: UpdateInvoiceDto,
     @CurrentUser() user: { userId: string },
@@ -63,7 +63,7 @@ export class InvoiceController {
   }
 
   @Post(":id/send")
-  sendInvoice(
+  async sendInvoice(
     @Param("id") id: string,
     @CurrentUser() user: { userId: string },
   ) {
@@ -71,7 +71,7 @@ export class InvoiceController {
   }
 
   @Post(":id/cancel")
-  cancelInvoice(
+  async cancelInvoice(
     @Param("id") id: string,
     @CurrentUser() user: { userId: string },
   ) {
@@ -79,7 +79,7 @@ export class InvoiceController {
   }
 
   @Delete(":id")
-  deleteInvoice(
+  async deleteInvoice(
     @Param("id") id: string,
     @CurrentUser() user: { userId: string },
   ) {
@@ -87,7 +87,7 @@ export class InvoiceController {
   }
 
   @Post(":id/items")
-  addInvoiceItem(
+  async addInvoiceItem(
     @Param("id") invoiceId: string,
     @Body() dto: CreateInvoiceItemDto,
     @CurrentUser() user: { userId: string },
@@ -96,7 +96,7 @@ export class InvoiceController {
   }
 
   @Patch("items/:itemId")
-  updateInvoiceItem(
+  async updateInvoiceItem(
     @Param("itemId") itemId: string,
     @Body() dto: UpdateInvoiceItemDto,
     @CurrentUser() user: { userId: string },
@@ -105,7 +105,7 @@ export class InvoiceController {
   }
 
   @Delete("items/:itemId")
-  deleteInvoiceItem(
+  async deleteInvoiceItem(
     @Param("itemId") itemId: string,
     @CurrentUser() user: { userId: string },
   ) {
@@ -113,7 +113,7 @@ export class InvoiceController {
   }
 
   @Post("payments")
-  recordPayment(
+  async recordPayment(
     @Body() dto: CreateInvoicePaymentDto,
     @CurrentUser() user: { userId: string },
   ) {
@@ -126,7 +126,7 @@ export class InvoiceController {
   }
 
   @Post("generate-from-expenses")
-  generateFromExpenses(
+  async generateFromExpenses(
     @Body() dto: GenerateInvoiceFromExpensesDto,
     @CurrentUser() user: { userId: string },
   ) {
@@ -134,12 +134,12 @@ export class InvoiceController {
   }
 
   @Get("stats/:moduleId")
-  getInvoiceStats(@Param("moduleId") moduleId: string) {
+  async getInvoiceStats(@Param("moduleId") moduleId: string) {
     return this.invoiceService.getInvoiceStats(moduleId);
   }
 
   @Get("summary/user")
-  getUserInvoiceSummary(@CurrentUser() user: { userId: string }) {
+  async getUserInvoiceSummary(@CurrentUser() user: { userId: string }) {
     return this.invoiceService.getUserInvoiceSummary(user.userId);
   }
 }

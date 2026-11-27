@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, statSync, unlinkSync } from "fs";
-import { join } from "path";
+import { existsSync, mkdirSync, statSync, unlinkSync } from "node:fs";
+import { join } from "node:path";
 import sharp from "sharp";
 import { v4 as uuidv4 } from "uuid";
 
@@ -53,19 +53,19 @@ export class UploadService {
     file: Express.Multer.File,
     userId: string,
   ): Promise<ProcessedUpload> {
-    const tmpPath = file.path;
+    const temporaryPath = file.path;
 
     let metadata: sharp.Metadata;
     try {
-      metadata = await sharp(tmpPath).metadata();
+      metadata = await sharp(temporaryPath).metadata();
     } catch {
-      this.safeUnlink(tmpPath);
+      this.safeUnlink(temporaryPath);
       throw new BadRequestException("File is not a valid image");
     }
 
     const allowedFormats = new Set(["jpeg", "png", "webp", "gif", "avif"]);
     if (!metadata.format || !allowedFormats.has(metadata.format)) {
-      this.safeUnlink(tmpPath);
+      this.safeUnlink(temporaryPath);
       throw new BadRequestException("Unsupported image format");
     }
 
@@ -75,7 +75,7 @@ export class UploadService {
     const outputPath = join(this.uploadDir, outputName);
 
     try {
-      await sharp(tmpPath)
+      await sharp(temporaryPath)
         .rotate()
         .resize({
           width: 2000,
@@ -86,11 +86,11 @@ export class UploadService {
         .webp({ quality: 82 })
         .toFile(outputPath);
     } catch {
-      this.safeUnlink(tmpPath);
+      this.safeUnlink(temporaryPath);
       throw new BadRequestException("Could not process image");
     }
 
-    this.safeUnlink(tmpPath);
+    this.safeUnlink(temporaryPath);
 
     const size = statSync(outputPath).size;
     await this.db.upload.create({

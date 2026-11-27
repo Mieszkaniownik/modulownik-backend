@@ -490,7 +490,8 @@ export class ServicesService {
     });
 
     const avgRating =
-      reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length;
+      reviews.reduce((accumulator, r) => accumulator + r.rating, 0) /
+      reviews.length;
 
     await this.database.serviceProvider.update({
       where: { id: booking.providerId },

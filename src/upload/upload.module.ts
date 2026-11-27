@@ -1,5 +1,5 @@
 import { diskStorage } from "multer";
-import { join } from "path";
+import { join } from "node:path";
 import { v4 as uuidv4 } from "uuid";
 
 import { Module } from "@nestjs/common";
@@ -15,11 +15,11 @@ const tmpDir = join(process.cwd(), "uploads", "tmp");
     MulterModule.register({
       storage: diskStorage({
         destination: tmpDir,
-        filename: (_req, file, callback) => {
+        filename: (_request, file, callback) => {
           callback(null, `${uuidv4()}-${file.originalname}`);
         },
       }),
-      fileFilter: (_req, file, callback) => {
+      fileFilter: (_request, file, callback) => {
         if (file.mimetype.startsWith("image/")) {
           callback(null, true);
         } else {

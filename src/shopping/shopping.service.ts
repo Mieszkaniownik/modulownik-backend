@@ -1,8 +1,4 @@
-import {
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
 import {
@@ -28,7 +24,7 @@ const userSelect = {
 export class ShoppingService {
   constructor(private readonly db: DatabaseService) {}
 
-  async createShoppingList(dto: CreateShoppingListDto, userId: string) {
+  createShoppingList(dto: CreateShoppingListDto, _userId: string) {
     return this.db.shoppingList.create({
       data: {
         moduleId: dto.moduleId,
@@ -41,7 +37,7 @@ export class ShoppingService {
     });
   }
 
-  async getShoppingLists(query: ShoppingListQueryDto) {
+  getShoppingLists(query: ShoppingListQueryDto) {
     const where: any = {};
 
     if (query.moduleId) {
@@ -101,7 +97,7 @@ export class ShoppingService {
   async updateShoppingList(
     id: string,
     dto: UpdateShoppingListDto,
-    userId: string,
+    _userId: string,
   ) {
     const list = await this.db.shoppingList.findUnique({ where: { id } });
 
@@ -119,7 +115,7 @@ export class ShoppingService {
     });
   }
 
-  async deleteShoppingList(id: string, userId: string) {
+  async deleteShoppingList(id: string, _userId: string) {
     const list = await this.db.shoppingList.findUnique({ where: { id } });
 
     if (!list) {
@@ -130,7 +126,7 @@ export class ShoppingService {
     return { message: "Shopping list deleted successfully" };
   }
 
-  async addShoppingItem(dto: CreateShoppingItemDto, userId: string) {
+  addShoppingItem(dto: CreateShoppingItemDto, userId: string) {
     return this.db.shoppingItem.create({
       data: {
         shoppingListId: dto.shoppingListId,
@@ -160,11 +156,18 @@ export class ShoppingService {
     }
 
     const updateData: any = {};
-    if (dto.name !== undefined) updateData.name = dto.name;
-    if (dto.quantity !== undefined) updateData.quantity = dto.quantity;
-    if (dto.unit !== undefined) updateData.unit = dto.unit;
-    if (dto.estimatedPrice !== undefined)
+    if (dto.name !== undefined) {
+      updateData.name = dto.name;
+    }
+    if (dto.quantity !== undefined) {
+      updateData.quantity = dto.quantity;
+    }
+    if (dto.unit !== undefined) {
+      updateData.unit = dto.unit;
+    }
+    if (dto.estimatedPrice !== undefined) {
       updateData.estimatedPrice = dto.estimatedPrice;
+    }
 
     if (dto.isPurchased !== undefined) {
       updateData.isPurchased = dto.isPurchased;
@@ -187,7 +190,7 @@ export class ShoppingService {
     });
   }
 
-  async deleteShoppingItem(id: string, userId: string) {
+  async deleteShoppingItem(id: string, _userId: string) {
     const item = await this.db.shoppingItem.findUnique({ where: { id } });
 
     if (!item) {
@@ -209,8 +212,8 @@ export class ShoppingService {
       where: { id },
       data: {
         isPurchased: !item.isPurchased,
-        purchasedAt: !item.isPurchased ? new Date() : null,
-        purchasedById: !item.isPurchased ? userId : null,
+        purchasedAt: item.isPurchased ? null : new Date(),
+        purchasedById: item.isPurchased ? null : userId,
       },
       include: {
         addedBy: { select: userSelect },
@@ -219,7 +222,10 @@ export class ShoppingService {
     });
   }
 
-  async createShoppingRotation(dto: CreateShoppingRotationDto, userId: string) {
+  async createShoppingRotation(
+    dto: CreateShoppingRotationDto,
+    _userId: string,
+  ) {
     let shoppingList = await this.db.shoppingList.findFirst({
       where: { moduleId: dto.moduleId },
     });
@@ -397,7 +403,7 @@ export class ShoppingService {
     return purchase;
   }
 
-  async getShoppingPurchases(shoppingListId: string) {
+  getShoppingPurchases(shoppingListId: string) {
     return this.db.shoppingPurchase.findMany({
       where: { shoppingListId },
       include: {
@@ -440,7 +446,7 @@ export class ShoppingService {
     const totalLists = lists.length;
     const totalItems = lists.reduce((sum, l) => sum + l.items.length, 0);
     const purchasedItems = lists.reduce(
-      (sum, l) => sum + l.items.filter((i) => i.isPurchased).length,
+      (sum, l) => sum + l.items.filter((index) => index.isPurchased).length,
       0,
     );
     const totalSpent = lists.reduce(
@@ -458,21 +464,21 @@ export class ShoppingService {
       },
     });
 
-    const spendingByUser = purchases.reduce(
-      (acc, p) => {
+    const spendingByUser = purchases.reduce<Record<string, any>>(
+      (accumulator, p) => {
         const uId = p.userId;
-        if (!acc[uId]) {
-          acc[uId] = {
+        if (!accumulator[uId]) {
+          accumulator[uId] = {
             user: p.user,
             totalSpent: 0,
             purchaseCount: 0,
           };
         }
-        acc[uId].totalSpent += p.totalAmount;
-        acc[uId].purchaseCount += 1;
-        return acc;
+        accumulator[uId].totalSpent += p.totalAmount;
+        accumulator[uId].purchaseCount += 1;
+        return accumulator;
       },
-      {} as Record<string, any>,
+      {},
     );
 
     return {

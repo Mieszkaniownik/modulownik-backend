@@ -27,22 +27,25 @@ export class AlertsController {
 
   @Post()
   @UseGuards(JwtAuthGuard)
-  createAlert(@CurrentUserId() userId: string, @Body() dto: CreateAlertDto) {
+  async createAlert(
+    @CurrentUserId() userId: string,
+    @Body() dto: CreateAlertDto,
+  ) {
     return this.alertsService.createAlert(userId, dto);
   }
 
   @Get()
-  getAlerts(@Query() query: AlertQueryDto) {
+  async getAlerts(@Query() query: AlertQueryDto) {
     return this.alertsService.getAlerts(query);
   }
 
   @Get("stats")
-  getStats() {
+  async getStats() {
     return this.alertsService.getAlertStats();
   }
 
   @Get("nearby")
-  getNearbyAlerts(@Query() query: NearbyAlertsQueryDto) {
+  async getNearbyAlerts(@Query() query: NearbyAlertsQueryDto) {
     return this.alertsService.getNearbyAlerts(
       query.latitude,
       query.longitude,
@@ -52,18 +55,18 @@ export class AlertsController {
 
   @Get("my")
   @UseGuards(JwtAuthGuard)
-  getMyAlerts(@CurrentUserId() userId: string) {
+  async getMyAlerts(@CurrentUserId() userId: string) {
     return this.alertsService.getMyAlerts(userId);
   }
 
   @Get(":id")
-  getAlert(@Param("id") id: string) {
+  async getAlert(@Param("id") id: string) {
     return this.alertsService.getAlertById(id);
   }
 
   @Patch(":id")
   @UseGuards(JwtAuthGuard)
-  updateAlert(
+  async updateAlert(
     @CurrentUserId() userId: string,
     @Param("id") id: string,
     @Body() dto: UpdateAlertDto,
@@ -73,7 +76,7 @@ export class AlertsController {
 
   @Post(":id/verify")
   @UseGuards(JwtAuthGuard)
-  verifyAlert(
+  async verifyAlert(
     @CurrentUserId() userId: string,
     @Param("id") id: string,
     @Body() dto: VerifyAlertDto,
@@ -83,25 +86,31 @@ export class AlertsController {
 
   @Get(":id/verification")
   @UseGuards(JwtAuthGuard)
-  getMyVerification(@CurrentUserId() userId: string, @Param("id") id: string) {
+  async getMyVerification(
+    @CurrentUserId() userId: string,
+    @Param("id") id: string,
+  ) {
     return this.alertsService.getUserVerification(userId, id);
   }
 
   @Delete(":id/verification")
   @UseGuards(JwtAuthGuard)
-  removeVerification(@CurrentUserId() userId: string, @Param("id") id: string) {
+  async removeVerification(
+    @CurrentUserId() userId: string,
+    @Param("id") id: string,
+  ) {
     return this.alertsService.removeVerification(userId, id);
   }
 
   @Post(":id/expire")
   @UseGuards(JwtAuthGuard)
-  expireAlert(@CurrentUserId() userId: string, @Param("id") id: string) {
+  async expireAlert(@CurrentUserId() userId: string, @Param("id") id: string) {
     return this.alertsService.expireAlert(userId, id);
   }
 
   @Delete(":id")
   @UseGuards(JwtAuthGuard)
-  deleteAlert(@CurrentUserId() userId: string, @Param("id") id: string) {
+  async deleteAlert(@CurrentUserId() userId: string, @Param("id") id: string) {
     return this.alertsService.deleteAlert(userId, id);
   }
 }

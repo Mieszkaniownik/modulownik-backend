@@ -1,6 +1,6 @@
 import { TokenPurpose } from "@prisma/client";
 import { compare } from "bcrypt";
-import { createHash, randomBytes } from "crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 import {
   BadRequestException,

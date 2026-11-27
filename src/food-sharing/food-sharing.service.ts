@@ -338,14 +338,22 @@ export class FoodSharingService {
   async getStats(campusId?: string, dormId?: string) {
     const where: any = { status: "TAKEN" };
 
-    if (campusId) where.campusId = campusId;
-    if (dormId) where.dormId = dormId;
+    if (campusId) {
+      where.campusId = campusId;
+    }
+    if (dormId) {
+      where.dormId = dormId;
+    }
 
     const takenCount = await this.database.foodListing.count({ where });
 
     const expiredWhere: any = { status: "EXPIRED" };
-    if (campusId) expiredWhere.campusId = campusId;
-    if (dormId) expiredWhere.dormId = dormId;
+    if (campusId) {
+      expiredWhere.campusId = campusId;
+    }
+    if (dormId) {
+      expiredWhere.dormId = dormId;
+    }
 
     const expiredCount = await this.database.foodListing.count({
       where: expiredWhere,

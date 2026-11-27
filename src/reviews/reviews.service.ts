@@ -64,8 +64,11 @@ export class ReviewsService {
     }
 
     let orderBy: any = { createdAt: "desc" };
-    if (query.sortBy === "highest") orderBy = { rating: "desc" };
-    else if (query.sortBy === "lowest") orderBy = { rating: "asc" };
+    if (query.sortBy === "highest") {
+      orderBy = { rating: "desc" };
+    } else if (query.sortBy === "lowest") {
+      orderBy = { rating: "asc" };
+    }
 
     const reviews = await this.database.locationReview.findMany({
       where,
@@ -88,7 +91,9 @@ export class ReviewsService {
       where: { id },
       include: this.getReviewInclude(),
     });
-    if (!review) throw new NotFoundException("Review not found");
+    if (!review) {
+      throw new NotFoundException("Review not found");
+    }
     return review;
   }
 
@@ -108,9 +113,12 @@ export class ReviewsService {
     const review = await this.database.locationReview.findUnique({
       where: { id: reviewId },
     });
-    if (!review) throw new NotFoundException("Review not found");
-    if (review.authorId !== userId)
+    if (!review) {
+      throw new NotFoundException("Review not found");
+    }
+    if (review.authorId !== userId) {
       throw new ForbiddenException("You can only update your own reviews");
+    }
 
     return this.database.locationReview.update({
       where: { id: reviewId },
@@ -123,7 +131,9 @@ export class ReviewsService {
     const review = await this.database.locationReview.findUnique({
       where: { id: reviewId },
     });
-    if (!review) throw new NotFoundException("Review not found");
+    if (!review) {
+      throw new NotFoundException("Review not found");
+    }
     return { success: true };
   }
 
@@ -131,10 +141,13 @@ export class ReviewsService {
     const review = await this.database.locationReview.findUnique({
       where: { id: reviewId },
     });
-    if (!review) throw new NotFoundException("Review not found");
+    if (!review) {
+      throw new NotFoundException("Review not found");
+    }
     const user = await this.database.user.findUnique({ where: { id: userId } });
-    if (!user?.isAdmin && review.authorId !== userId)
+    if (!user?.isAdmin && review.authorId !== userId) {
       throw new ForbiddenException("You can only delete your own reviews");
+    }
     await this.database.locationReview.delete({ where: { id: reviewId } });
     return { success: true };
   }
@@ -152,9 +165,9 @@ export class ReviewsService {
     }
     const totalRating = reviews.reduce((sum, r) => sum + r.rating, 0);
     const ratingDistribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-    reviews.forEach((r) => {
+    for (const r of reviews) {
       ratingDistribution[r.rating as keyof typeof ratingDistribution]++;
-    });
+    }
     return {
       averageRating: (totalRating / reviews.length).toFixed(1),
       totalReviews: reviews.length,
@@ -178,9 +191,15 @@ export class ReviewsService {
   async getWishes(query: WishQueryDto) {
     const limit = Number(query.limit) || 20;
     const where: any = {};
-    if (query.targetType) where.targetType = query.targetType;
-    if (query.targetId) where.targetId = query.targetId;
-    if (query.cursor) where.createdAt = { lt: new Date(query.cursor) };
+    if (query.targetType) {
+      where.targetType = query.targetType;
+    }
+    if (query.targetId) {
+      where.targetId = query.targetId;
+    }
+    if (query.cursor) {
+      where.createdAt = { lt: new Date(query.cursor) };
+    }
     const orderBy: any =
       query.sortBy === "votes" ? { upvotes: "desc" } : { createdAt: "desc" };
 
@@ -202,7 +221,9 @@ export class ReviewsService {
       where: { id },
       include: this.getWishInclude(),
     });
-    if (!wish) throw new NotFoundException("Wish not found");
+    if (!wish) {
+      throw new NotFoundException("Wish not found");
+    }
     return wish;
   }
 
@@ -218,9 +239,12 @@ export class ReviewsService {
     const wish = await this.database.locationWish.findUnique({
       where: { id: wishId },
     });
-    if (!wish) throw new NotFoundException("Wish not found");
-    if (wish.authorId !== userId)
+    if (!wish) {
+      throw new NotFoundException("Wish not found");
+    }
+    if (wish.authorId !== userId) {
       throw new ForbiddenException("You can only update your own wishes");
+    }
     return this.database.locationWish.update({
       where: { id: wishId },
       data: dto,
@@ -232,7 +256,9 @@ export class ReviewsService {
     const wish = await this.database.locationWish.findUnique({
       where: { id: wishId },
     });
-    if (!wish) throw new NotFoundException("Wish not found");
+    if (!wish) {
+      throw new NotFoundException("Wish not found");
+    }
     const existingVote = await this.database.wishVote.findUnique({
       where: { wishId_userId: { wishId, userId } },
     });
@@ -256,17 +282,20 @@ export class ReviewsService {
     const vote = await this.database.wishVote.findUnique({
       where: { wishId_userId: { wishId, userId } },
     });
-    return { voted: !!vote };
+    return { voted: Boolean(vote) };
   }
 
   async deleteWish(userId: string, wishId: string) {
     const wish = await this.database.locationWish.findUnique({
       where: { id: wishId },
     });
-    if (!wish) throw new NotFoundException("Wish not found");
+    if (!wish) {
+      throw new NotFoundException("Wish not found");
+    }
     const user = await this.database.user.findUnique({ where: { id: userId } });
-    if (!user?.isAdmin && wish.authorId !== userId)
+    if (!user?.isAdmin && wish.authorId !== userId) {
       throw new ForbiddenException("You can only delete your own wishes");
+    }
     await this.database.locationWish.delete({ where: { id: wishId } });
     return { success: true };
   }
