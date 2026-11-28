@@ -14,6 +14,7 @@ import {
 } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   CreateGroupDto,
   CreateGroupEventDto,
@@ -27,9 +28,17 @@ import {
 
 @Injectable()
 export class GroupsService {
-  constructor(private database: DatabaseService) {}
+  constructor(
+    private database: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createGroup(userId: string, dto: CreateGroupDto) {
+    await this.membership.assertUserInLocation(userId, {
+      campusId: dto.campusId,
+      dormId: dto.dormId,
+    });
+
     return this.database.communityGroup.create({
       data: {
         name: dto.name,
