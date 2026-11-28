@@ -67,6 +67,16 @@ describe("FinanceService money logic", () => {
           },
         },
         { provide: MembershipService, useValue: {} },
+        {
+          provide: MembershipService,
+          useValue: {
+            assertModuleMember: jest.fn(),
+            assertUserInModule: jest.fn(),
+            assertUserInLocation: jest.fn(),
+            isAdmin: jest.fn().mockResolvedValue(false),
+            getUserModuleId: jest.fn().mockResolvedValue("m1"),
+          },
+        },
       ],
     }).compile();
 

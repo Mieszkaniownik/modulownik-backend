@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   AttendeeStatus,
   CreateEventDto,
@@ -17,10 +18,19 @@ import {
 
 @Injectable()
 export class EventsService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createEvent(creatorId: string, dto: CreateEventDto) {
     this.validateScope(dto);
+    await this.membership.assertUserInLocation(creatorId, {
+      campusId: dto.campusId,
+      dormId: dto.dormId,
+      floorId: dto.floorId,
+      moduleId: dto.moduleId,
+    });
 
     const event = await this.database.event.create({
       data: {

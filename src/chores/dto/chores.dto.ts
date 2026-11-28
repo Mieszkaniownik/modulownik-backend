@@ -8,8 +8,11 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   Min,
 } from "class-validator";
+
+export const MAX_CHORE_POINTS = 100;
 
 export class CreateChoreDto {
   @IsString()
@@ -30,6 +33,7 @@ export class CreateChoreDto {
 
   @IsInt()
   @Min(0)
+  @Max(MAX_CHORE_POINTS)
   @IsOptional()
   points?: number;
 
@@ -62,6 +66,7 @@ export class UpdateChoreDto {
 
   @IsInt()
   @Min(0)
+  @Max(MAX_CHORE_POINTS)
   @IsOptional()
   points?: number;
 

@@ -65,21 +65,29 @@ export class ChoresController {
   }
 
   @Post(":id/assign")
-  async assignChore(@Param("id") id: string, @Body() dto: AssignChoreDto) {
-    return this.choresService.assignChore(id, dto);
+  async assignChore(
+    @Param("id") id: string,
+    @Body() dto: AssignChoreDto,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.choresService.assignChore(id, dto, user.userId);
   }
 
   @Delete(":id/assign/:userId")
   async removeAssignment(
     @Param("id") id: string,
     @Param("userId") userId: string,
+    @CurrentUser() user: { userId: string },
   ) {
-    return this.choresService.removeAssignment(id, userId);
+    return this.choresService.removeAssignment(id, userId, user.userId);
   }
 
   @Post(":id/rotate")
-  async rotateChore(@Param("id") id: string) {
-    return this.choresService.rotateChore(id);
+  async rotateChore(
+    @Param("id") id: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.choresService.rotateChore(id, user.userId);
   }
 
   @Post(":id/log")

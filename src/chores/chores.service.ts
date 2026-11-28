@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   AssignChoreDto,
   ChoreQueryDto,
@@ -14,21 +15,35 @@ import {
   CreateModuleMessageDto,
   CreateModuleMessageReplyDto,
   LogChoreDto,
+  MAX_CHORE_POINTS,
   UpdateChoreDto,
 } from "./dto";
 
 @Injectable()
 export class ChoresService {
-  constructor(private db: DatabaseService) {}
+  constructor(
+    private db: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createChore(dto: CreateChoreDto, userId: string) {
+    await this.membership.assertModuleMember(userId, dto.moduleId);
+
+    if (dto.assignedUserIds && dto.assignedUserIds.length > 0) {
+      for (const uid of dto.assignedUserIds) {
+        await this.membership.assertUserInModule(uid, dto.moduleId);
+      }
+    }
+
+    const points = Math.min(Math.max(dto.points ?? 10, 0), MAX_CHORE_POINTS);
+
     const chore = await this.db.chore.create({
       data: {
         name: dto.name,
         description: dto.description,
         frequency: dto.frequency,
         customDays: dto.customDays,
-        points: dto.points ?? 10,
+        points,
         moduleId: dto.moduleId,
         createdById: userId,
       },
@@ -152,9 +167,14 @@ export class ChoresService {
       throw new ForbiddenException("Only the creator can update this chore");
     }
 
+    const data: Partial<UpdateChoreDto> = { ...dto };
+    if (dto.points !== undefined) {
+      data.points = Math.min(Math.max(dto.points, 0), MAX_CHORE_POINTS);
+    }
+
     return this.db.chore.update({
       where: { id },
-      data: dto,
+      data,
       include: {
         module: true,
         createdBy: {
@@ -187,8 +207,14 @@ export class ChoresService {
     return { message: "Chore deleted successfully" };
   }
 
-  async assignChore(choreId: string, dto: AssignChoreDto) {
-    await this.getChoreById(choreId);
+  async assignChore(choreId: string, dto: AssignChoreDto, actorId: string) {
+    const chore = await this.db.chore.findUnique({ where: { id: choreId } });
+    if (!chore) {
+      throw new NotFoundException("Chore not found");
+    }
+
+    await this.membership.assertModuleMember(actorId, chore.moduleId);
+    await this.membership.assertUserInModule(dto.userId, chore.moduleId);
 
     const maxOrder = await this.db.choreAssignment.aggregate({
       where: { choreId },
@@ -213,14 +239,33 @@ export class ChoresService {
     });
   }
 
-  async removeAssignment(choreId: string, userId: string) {
+  async removeAssignment(choreId: string, userId: string, actorId: string) {
+    const chore = await this.db.chore.findUnique({ where: { id: choreId } });
+    if (!chore) {
+      throw new NotFoundException("Chore not found");
+    }
+
+    await this.membership.assertModuleMember(actorId, chore.moduleId);
+
     await this.db.choreAssignment.deleteMany({
       where: { choreId, userId },
     });
     return { message: "Assignment removed" };
   }
 
-  async rotateChore(choreId: string) {
+  async rotateChore(choreId: string, actorId?: string) {
+    if (actorId) {
+      const chore = await this.db.chore.findUnique({ where: { id: choreId } });
+      if (!chore) {
+        throw new NotFoundException("Chore not found");
+      }
+      await this.membership.assertModuleMember(actorId, chore.moduleId);
+    }
+
+    return this.performRotation(choreId);
+  }
+
+  private async performRotation(choreId: string) {
     const assignments = await this.db.choreAssignment.findMany({
       where: { choreId },
       orderBy: { order: "asc" },
@@ -247,6 +292,14 @@ export class ChoresService {
 
   async logChore(choreId: string, userId: string, dto: LogChoreDto) {
     const chore = await this.getChoreById(choreId);
+
+    const assignment = await this.db.choreAssignment.findFirst({
+      where: { choreId, userId },
+    });
+
+    if (!assignment) {
+      throw new ForbiddenException("You are not assigned to this chore");
+    }
 
     const log = await this.db.choreLog.create({
       data: {
@@ -280,7 +333,7 @@ export class ChoresService {
         },
       });
 
-      await this.rotateChore(choreId);
+      await this.performRotation(choreId);
     }
 
     return log;

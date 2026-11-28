@@ -101,13 +101,20 @@ export class FinanceController {
   }
 
   @Patch("budgets/:id")
-  async updateBudget(@Param("id") id: string, @Body() dto: UpdateBudgetDto) {
-    return this.financeService.updateBudget(id, dto);
+  async updateBudget(
+    @Param("id") id: string,
+    @Body() dto: UpdateBudgetDto,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.financeService.updateBudget(id, dto, user.userId);
   }
 
   @Delete("budgets/:id")
-  async deleteBudget(@Param("id") id: string) {
-    return this.financeService.deleteBudget(id);
+  async deleteBudget(
+    @Param("id") id: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.financeService.deleteBudget(id, user.userId);
   }
 
   @Post("settlements")

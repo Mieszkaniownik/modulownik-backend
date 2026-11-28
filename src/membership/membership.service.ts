@@ -32,6 +32,66 @@ export class MembershipService {
     }
   }
 
+  async assertUserInModule(userId: string, moduleId: string): Promise<void> {
+    if (await this.isAdmin(userId)) {
+      return;
+    }
+    const userModuleId = await this.getUserModuleId(userId);
+    if (!userModuleId || userModuleId !== moduleId) {
+      throw new ForbiddenException("User is not a member of this module");
+    }
+  }
+
+  async assertUserInLocation(
+    userId: string,
+    location: {
+      campusId?: string;
+      dormId?: string;
+      floorId?: string;
+      moduleId?: string;
+    },
+  ): Promise<void> {
+    if (await this.isAdmin(userId)) {
+      return;
+    }
+
+    const user = await this.db.user.findUnique({
+      where: { id: userId },
+      include: {
+        room: {
+          include: {
+            module: {
+              include: { floor: { include: { dorm: true } } },
+            },
+          },
+        },
+      },
+    });
+
+    if (!user?.room) {
+      throw new ForbiddenException(
+        "You must be assigned to a room to perform this action",
+      );
+    }
+
+    const { room } = user;
+    if (location.moduleId && room.moduleId !== location.moduleId) {
+      throw new ForbiddenException("You do not belong to this module");
+    }
+    if (location.floorId && room.module.floorId !== location.floorId) {
+      throw new ForbiddenException("You do not belong to this floor");
+    }
+    if (location.dormId && room.module.floor.dormId !== location.dormId) {
+      throw new ForbiddenException("You do not belong to this dorm");
+    }
+    if (
+      location.campusId &&
+      room.module.floor.dorm.campusId !== location.campusId
+    ) {
+      throw new ForbiddenException("You do not belong to this campus");
+    }
+  }
+
   async assertGroupMember(userId: string, groupId: string): Promise<void> {
     if (await this.isAdmin(userId)) {
       return;

@@ -92,6 +92,8 @@ export class InvoiceService {
         return [];
       }
       where.moduleId = userModuleId;
+    } else if (query.moduleId && userId) {
+      await this.membership.assertModuleMember(userId, query.moduleId);
     }
 
     return this.db.invoice.findMany({
@@ -369,6 +371,8 @@ export class InvoiceService {
       throw new NotFoundException("Invoice not found");
     }
 
+    await this.membership.assertModuleMember(userId, invoice.moduleId);
+
     if (invoice.status === InvoiceStatus.CANCELLED) {
       throw new BadRequestException("Cannot pay a cancelled invoice");
     }
@@ -417,7 +421,17 @@ export class InvoiceService {
     return payment;
   }
 
-  getPayments(invoiceId: string) {
+  async getPayments(invoiceId: string, userId?: string) {
+    if (userId) {
+      const invoice = await this.db.invoice.findUnique({
+        where: { id: invoiceId },
+      });
+      if (!invoice) {
+        throw new NotFoundException("Invoice not found");
+      }
+      await this.membership.assertModuleMember(userId, invoice.moduleId);
+    }
+
     return this.db.invoicePayment.findMany({
       where: { invoiceId },
       include: {

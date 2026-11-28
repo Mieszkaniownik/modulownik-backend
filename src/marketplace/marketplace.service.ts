@@ -5,6 +5,7 @@ import {
 } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   CreateMarketItemDto,
   MarketQueryDto,
@@ -14,10 +15,18 @@ import {
 
 @Injectable()
 export class MarketplaceService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createItem(sellerId: string, dto: CreateMarketItemDto) {
     this.validateScope(dto);
+    await this.membership.assertUserInLocation(sellerId, {
+      campusId: dto.campusId,
+      dormId: dto.dormId,
+      floorId: dto.floorId,
+    });
 
     const item = await this.database.marketItem.create({
       data: {

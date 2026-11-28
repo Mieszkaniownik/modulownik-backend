@@ -12,7 +12,12 @@ import { DatabaseService } from "../database/database.service";
 import { UploadService } from "../upload/upload.service";
 import { RegisterDto } from "./dto/register.dto";
 import { UpdateUserDto } from "./dto/update-user.dto";
-import { UserResponseDto, userToResponseDto } from "./dto/user-response.dto";
+import {
+  PublicUserDto,
+  UserResponseDto,
+  userToPublicDto,
+  userToResponseDto,
+} from "./dto/user-response.dto";
 
 @Injectable()
 export class UserService {
@@ -54,11 +59,14 @@ export class UserService {
     return userToResponseDto(user);
   }
 
-  async findAll(): Promise<UserResponseDto[]> {
+  async findAll(isAdmin = false): Promise<(UserResponseDto | PublicUserDto)[]> {
     const users = await this.database.user.findMany({
       orderBy: { createdAt: "desc" },
     });
-    return users.map((user) => userToResponseDto(user));
+    if (isAdmin) {
+      return users.map((user) => userToResponseDto(user));
+    }
+    return users.map((user) => userToPublicDto(user));
   }
 
   async findOne(email: string): Promise<User | null> {

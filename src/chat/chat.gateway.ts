@@ -36,7 +36,9 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   async handleConnection(client: AuthenticatedSocket) {
     try {
-      const token = client.handshake.auth.token as string;
+      const token =
+        (client.handshake.auth?.token as string | undefined) ??
+        (client.handshake.query?.token as string | undefined);
       if (!token) {
         client.disconnect();
         return;
