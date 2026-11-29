@@ -121,8 +121,11 @@ export class InvoiceController {
   }
 
   @Get(":id/payments")
-  getPayments(@Param("id") invoiceId: string) {
-    return this.invoiceService.getPayments(invoiceId);
+  getPayments(
+    @Param("id") invoiceId: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.invoiceService.getPayments(invoiceId, user.userId);
   }
 
   @Post("generate-from-expenses")

@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   CreateFoodListingDto,
   FoodQueryDto,
@@ -16,9 +17,18 @@ import {
 
 @Injectable()
 export class FoodSharingService {
-  constructor(private database: DatabaseService) {}
+  constructor(
+    private database: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createListing(userId: string, dto: CreateFoodListingDto) {
+    await this.membership.assertUserInLocation(userId, {
+      campusId: dto.campusId,
+      dormId: dto.dormId,
+      floorId: dto.floorId,
+    });
+
     return this.database.foodListing.create({
       data: {
         title: dto.title,

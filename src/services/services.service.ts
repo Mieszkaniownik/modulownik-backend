@@ -12,6 +12,7 @@ import {
 } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   BookingStatus,
   CreateBookingDto,
@@ -26,7 +27,10 @@ import {
 
 @Injectable()
 export class ServicesService {
-  constructor(private database: DatabaseService) {}
+  constructor(
+    private database: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createProvider(userId: string, dto: CreateProviderDto) {
     const existing = await this.database.serviceProvider.findUnique({
@@ -157,6 +161,11 @@ export class ServicesService {
     if (!provider) {
       throw new BadRequestException("You must create a provider profile first");
     }
+
+    await this.membership.assertUserInLocation(userId, {
+      campusId: dto.campusId,
+      dormId: dto.dormId,
+    });
 
     return this.database.serviceListing.create({
       data: {

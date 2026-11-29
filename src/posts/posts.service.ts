@@ -6,6 +6,7 @@ import {
 
 import { BlocksService } from "../blocks/blocks.service";
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   CreateCommentDto,
   CreatePostDto,
@@ -20,10 +21,17 @@ export class PostsService {
   constructor(
     private readonly database: DatabaseService,
     private readonly blocks: BlocksService,
+    private readonly membership: MembershipService,
   ) {}
 
   async createPost(authorId: string, dto: CreatePostDto) {
     this.validateScope(dto);
+    await this.membership.assertUserInLocation(authorId, {
+      campusId: dto.campusId,
+      dormId: dto.dormId,
+      floorId: dto.floorId,
+      moduleId: dto.moduleId,
+    });
 
     const post = await this.database.post.create({
       data: {

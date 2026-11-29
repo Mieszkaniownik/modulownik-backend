@@ -39,13 +39,19 @@ export class ShoppingController {
   }
 
   @Get("lists")
-  getShoppingLists(@Query() query: ShoppingListQueryDto) {
-    return this.shoppingService.getShoppingLists(query);
+  getShoppingLists(
+    @Query() query: ShoppingListQueryDto,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.shoppingService.getShoppingLists(query, user.userId);
   }
 
   @Get("lists/:id")
-  async getShoppingListById(@Param("id") id: string) {
-    return this.shoppingService.getShoppingListById(id);
+  async getShoppingListById(
+    @Param("id") id: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.shoppingService.getShoppingListById(id, user.userId);
   }
 
   @Patch("lists/:id")
@@ -133,8 +139,14 @@ export class ShoppingController {
   }
 
   @Get("purchases/list/:shoppingListId")
-  getShoppingPurchases(@Param("shoppingListId") shoppingListId: string) {
-    return this.shoppingService.getShoppingPurchases(shoppingListId);
+  getShoppingPurchases(
+    @Param("shoppingListId") shoppingListId: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.shoppingService.getShoppingPurchases(
+      shoppingListId,
+      user.userId,
+    );
   }
 
   @Get("purchases/module/:moduleId")

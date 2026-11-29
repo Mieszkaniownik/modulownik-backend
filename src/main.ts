@@ -3,6 +3,7 @@ import helmet from "helmet";
 import { ValidationPipe } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { NestFactory } from "@nestjs/core";
+import { JwtService } from "@nestjs/jwt";
 
 import { AppModule } from "./app.module";
 import { SocketIoAdapter } from "./common/socket-io.adapter";
@@ -30,7 +31,9 @@ async function bootstrap() {
     }
   }
 
-  app.useWebSocketAdapter(new SocketIoAdapter(app, configService));
+  app.useWebSocketAdapter(
+    new SocketIoAdapter(app, configService, app.get(JwtService)),
+  );
 
   app.use(helmet());
 

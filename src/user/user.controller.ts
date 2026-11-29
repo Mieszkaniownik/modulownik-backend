@@ -18,11 +18,11 @@ import {
 } from "@nestjs/swagger";
 
 import { AuthGuard } from "../auth/auth.guard";
-import { CurrentUserId } from "../auth/decorators";
+import { CurrentUser, CurrentUserId } from "../auth/decorators";
 import { RequireAdmin } from "../auth/roles/role.decorator";
 import { AdminGuard } from "../auth/roles/role.guard";
 import { UpdateUserDto } from "./dto/update-user.dto";
-import { UserResponseDto } from "./dto/user-response.dto";
+import { PublicUserDto, UserResponseDto } from "./dto/user-response.dto";
 import { UserService } from "./user.service";
 
 @ApiTags("users")
@@ -38,8 +38,10 @@ export class UserController {
   })
   @UseGuards(AuthGuard)
   @ApiBearerAuth("access-token")
-  async findAll(): Promise<UserResponseDto[]> {
-    return this.userService.findAll();
+  async findAll(
+    @CurrentUser() user: { userId: string; isAdmin: boolean },
+  ): Promise<(UserResponseDto | PublicUserDto)[]> {
+    return this.userService.findAll(user.isAdmin);
   }
 
   @Get(":id")

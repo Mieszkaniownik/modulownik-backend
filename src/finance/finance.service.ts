@@ -44,6 +44,14 @@ export class FinanceService {
   ) {}
 
   async createExpense(dto: CreateExpenseDto, userId: string) {
+    await this.membership.assertModuleMember(userId, dto.moduleId);
+
+    if (dto.splits && dto.splits.length > 0) {
+      for (const split of dto.splits) {
+        await this.membership.assertUserInModule(split.userId, dto.moduleId);
+      }
+    }
+
     const expense = await this.db.expense.create({
       data: {
         title: dto.description,
@@ -113,9 +121,26 @@ export class FinanceService {
   async getExpenses(query: ExpenseQueryDto, userId?: string) {
     const where: Prisma.ExpenseWhereInput = {};
 
-    if (query.moduleId) {
-      where.moduleId = query.moduleId;
+    if (userId) {
+      const isAdmin = await this.membership.isAdmin(userId);
+      if (isAdmin) {
+        if (query.moduleId) {
+          where.moduleId = query.moduleId;
+        }
+      } else {
+        if (query.moduleId) {
+          await this.membership.assertModuleMember(userId, query.moduleId);
+        }
+        const moduleId =
+          query.moduleId ?? (await this.membership.getUserModuleId(userId));
+        if (!moduleId) {
+          return [];
+        }
+        where.moduleId = moduleId;
+        where.OR = [{ type: "SHARED" }, { type: "PERSONAL", paidById: userId }];
+      }
     }
+
     if (query.paidById) {
       where.paidById = query.paidById;
     }
@@ -124,14 +149,6 @@ export class FinanceService {
     }
     if (query.type) {
       where.type = query.type;
-    }
-
-    if (!query.moduleId && userId && !(await this.membership.isAdmin(userId))) {
-      const userModuleId = await this.membership.getUserModuleId(userId);
-      if (!userModuleId) {
-        return [];
-      }
-      where.moduleId = userModuleId;
     }
 
     if (query.startDate || query.endDate) {
@@ -343,11 +360,15 @@ export class FinanceService {
     return budgetsWithSpending;
   }
 
-  async updateBudget(id: string, dto: UpdateBudgetDto) {
+  async updateBudget(id: string, dto: UpdateBudgetDto, userId: string) {
     const budget = await this.db.budget.findUnique({ where: { id } });
 
     if (!budget) {
       throw new NotFoundException("Budget not found");
+    }
+
+    if (budget.userId !== userId && !(await this.membership.isAdmin(userId))) {
+      throw new ForbiddenException("You can only update your own budgets");
     }
 
     return this.db.budget.update({
@@ -358,11 +379,15 @@ export class FinanceService {
     });
   }
 
-  async deleteBudget(id: string) {
+  async deleteBudget(id: string, userId: string) {
     const budget = await this.db.budget.findUnique({ where: { id } });
 
     if (!budget) {
       throw new NotFoundException("Budget not found");
+    }
+
+    if (budget.userId !== userId && !(await this.membership.isAdmin(userId))) {
+      throw new ForbiddenException("You can only delete your own budgets");
     }
 
     await this.db.budget.delete({ where: { id } });

@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   CreateIssueCommentDto,
   CreateIssueDto,
@@ -18,9 +19,18 @@ import {
 
 @Injectable()
 export class IssuesService {
-  constructor(private database: DatabaseService) {}
+  constructor(
+    private database: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createIssue(userId: string, dto: CreateIssueDto) {
+    await this.membership.assertUserInLocation(userId, {
+      campusId: dto.campusId,
+      dormId: dto.dormId,
+      floorId: dto.floorId,
+    });
+
     return this.database.issue.create({
       data: {
         title: dto.title,
