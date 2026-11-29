@@ -12,6 +12,7 @@ import {
 
 import { AuthGuard } from "../auth/auth.guard";
 import { CurrentUser } from "../auth/decorators";
+import { ModuleMembershipGuard } from "../membership/module-membership.guard";
 import {
   BalanceQueryDto,
   CreateBudgetDto,
@@ -25,14 +26,12 @@ import {
 import { FinanceService } from "./finance.service";
 
 @Controller("finance")
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, ModuleMembershipGuard)
 export class FinanceController {
   constructor(private readonly financeService: FinanceService) {}
 
-  // ==================== EXPENSES ====================
-
   @Post("expenses")
-  createExpense(
+  async createExpense(
     @Body() dto: CreateExpenseDto,
     @CurrentUser() user: { userId: string },
   ) {
@@ -40,17 +39,23 @@ export class FinanceController {
   }
 
   @Get("expenses")
-  getExpenses(@Query() query: ExpenseQueryDto) {
-    return this.financeService.getExpenses(query);
+  async getExpenses(
+    @Query() query: ExpenseQueryDto,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.financeService.getExpenses(query, user.userId);
   }
 
   @Get("expenses/:id")
-  getExpenseById(@Param("id") id: string) {
-    return this.financeService.getExpenseById(id);
+  async getExpenseById(
+    @Param("id") id: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.financeService.getExpenseById(id, user.userId);
   }
 
   @Patch("expenses/:id")
-  updateExpense(
+  async updateExpense(
     @Param("id") id: string,
     @Body() dto: UpdateExpenseDto,
     @CurrentUser() user: { userId: string },
@@ -59,27 +64,23 @@ export class FinanceController {
   }
 
   @Delete("expenses/:id")
-  deleteExpense(
+  async deleteExpense(
     @Param("id") id: string,
     @CurrentUser() user: { userId: string },
   ) {
     return this.financeService.deleteExpense(id, user.userId);
   }
 
-  // ==================== EXPENSE SPLITS ====================
-
   @Patch("splits/:id/paid")
-  markSplitPaid(
+  async markSplitPaid(
     @Param("id") id: string,
     @CurrentUser() user: { userId: string },
   ) {
     return this.financeService.markSplitPaid(id, user.userId);
   }
 
-  // ==================== BUDGETS ====================
-
   @Post("budgets")
-  createBudget(
+  async createBudget(
     @Body() dto: CreateBudgetDto,
     @CurrentUser() user: { userId: string },
   ) {
@@ -87,32 +88,37 @@ export class FinanceController {
   }
 
   @Get("budgets/:moduleId")
-  getBudgets(
+  async getBudgets(
     @Param("moduleId") moduleId: string,
     @Query("month") month?: string,
     @Query("year") year?: string,
   ) {
     return this.financeService.getBudgets(
       moduleId,
-      month ? parseInt(month) : undefined,
-      year ? parseInt(year) : undefined,
+      month ? Number.parseInt(month) : undefined,
+      year ? Number.parseInt(year) : undefined,
     );
   }
 
   @Patch("budgets/:id")
-  updateBudget(@Param("id") id: string, @Body() dto: UpdateBudgetDto) {
-    return this.financeService.updateBudget(id, dto);
+  async updateBudget(
+    @Param("id") id: string,
+    @Body() dto: UpdateBudgetDto,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.financeService.updateBudget(id, dto, user.userId);
   }
 
   @Delete("budgets/:id")
-  deleteBudget(@Param("id") id: string) {
-    return this.financeService.deleteBudget(id);
+  async deleteBudget(
+    @Param("id") id: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.financeService.deleteBudget(id, user.userId);
   }
 
-  // ==================== SETTLEMENTS ====================
-
   @Post("settlements")
-  createSettlement(
+  async createSettlement(
     @Body() dto: CreateSettlementDto,
     @CurrentUser() user: { userId: string },
   ) {
@@ -120,18 +126,18 @@ export class FinanceController {
   }
 
   @Get("settlements/:moduleId")
-  getSettlements(
+  async getSettlements(
     @Param("moduleId") moduleId: string,
     @Query("isPaid") isPaid?: string,
   ) {
     return this.financeService.getSettlements(
       moduleId,
-      isPaid !== undefined ? isPaid === "true" : undefined,
+      isPaid === undefined ? undefined : isPaid === "true",
     );
   }
 
   @Patch("settlements/:id/paid")
-  markSettlementPaid(
+  async markSettlementPaid(
     @Param("id") id: string,
     @Body() dto: MarkSettlementPaidDto,
     @CurrentUser() user: { userId: string },
@@ -139,37 +145,37 @@ export class FinanceController {
     return this.financeService.markSettlementPaid(id, dto, user.userId);
   }
 
-  // ==================== BALANCES ====================
-
   @Get("balances/:moduleId")
-  calculateBalances(
+  async calculateBalances(
     @Param("moduleId") moduleId: string,
     @Query("startDate") startDate?: string,
     @Query("endDate") endDate?: string,
   ) {
     const query: BalanceQueryDto = { moduleId };
-    if (startDate) query.startDate = new Date(startDate);
-    if (endDate) query.endDate = new Date(endDate);
+    if (startDate) {
+      query.startDate = new Date(startDate);
+    }
+    if (endDate) {
+      query.endDate = new Date(endDate);
+    }
     return this.financeService.calculateBalances(query);
   }
 
   @Get("settlements/suggest/:moduleId")
-  suggestSettlements(@Param("moduleId") moduleId: string) {
+  async suggestSettlements(@Param("moduleId") moduleId: string) {
     return this.financeService.suggestSettlements(moduleId);
   }
 
-  // ==================== STATS ====================
-
   @Get("stats/:moduleId")
-  getFinanceStats(
+  async getFinanceStats(
     @Param("moduleId") moduleId: string,
     @Query("month") month?: string,
     @Query("year") year?: string,
   ) {
     return this.financeService.getFinanceStats(
       moduleId,
-      month ? parseInt(month) : undefined,
-      year ? parseInt(year) : undefined,
+      month ? Number.parseInt(month) : undefined,
+      year ? Number.parseInt(year) : undefined,
     );
   }
 }

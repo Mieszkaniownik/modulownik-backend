@@ -6,7 +6,9 @@ import {
 } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
+  AttendeeStatus,
   CreateEventDto,
   EventQueryDto,
   EventScope,
@@ -16,10 +18,19 @@ import {
 
 @Injectable()
 export class EventsService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createEvent(creatorId: string, dto: CreateEventDto) {
-    await this.validateScope(dto);
+    this.validateScope(dto);
+    await this.membership.assertUserInLocation(creatorId, {
+      campusId: dto.campusId,
+      dormId: dto.dormId,
+      floorId: dto.floorId,
+      moduleId: dto.moduleId,
+    });
 
     const event = await this.database.event.create({
       data: {
@@ -41,7 +52,6 @@ export class EventsService {
       include: this.getEventInclude(),
     });
 
-    // Award points
     await this.awardPoints(creatorId, "EVENT_CREATED", 15);
 
     return event;
@@ -55,7 +65,6 @@ export class EventsService {
       where.scope = query.scope;
     }
 
-    // Location filters
     if (query.moduleId) {
       where.moduleId = query.moduleId;
     } else if (query.floorId) {
@@ -66,7 +75,6 @@ export class EventsService {
       where.campusId = query.campusId;
     }
 
-    // Date filters
     if (query.upcoming) {
       where.startTime = { gte: new Date() };
     } else if (query.startDate || query.endDate) {
@@ -164,7 +172,6 @@ export class EventsService {
     return { success: true };
   }
 
-  // ==================== ATTENDANCE ====================
   async updateAttendeeStatus(
     eventId: string,
     userId: string,
@@ -179,9 +186,8 @@ export class EventsService {
       throw new NotFoundException("Event not found");
     }
 
-    // Check capacity for "GOING" status
     if (
-      dto.status === "GOING" &&
+      dto.status === AttendeeStatus.GOING &&
       event.maxAttendees &&
       event._count.attendees >= event.maxAttendees
     ) {
@@ -229,8 +235,7 @@ export class EventsService {
       },
     });
 
-    // Award points for attending
-    if (dto.status === "GOING") {
+    if (dto.status === AttendeeStatus.GOING) {
       await this.awardPoints(userId, "EVENT_ATTENDED", 5);
     }
 
@@ -263,7 +268,6 @@ export class EventsService {
     });
   }
 
-  // ==================== HELPERS ====================
   private getEventInclude() {
     return {
       creator: {
@@ -283,7 +287,7 @@ export class EventsService {
     };
   }
 
-  private async validateScope(dto: CreateEventDto) {
+  private validateScope(dto: CreateEventDto) {
     switch (dto.scope) {
       case EventScope.CAMPUS: {
         if (!dto.campusId) {

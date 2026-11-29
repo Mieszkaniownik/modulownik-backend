@@ -1,10 +1,9 @@
-import {
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+
+import { Injectable, NotFoundException } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   CreateShoppingItemDto,
   CreateShoppingListDto,
@@ -24,13 +23,24 @@ const userSelect = {
   avatarUrl: true,
 };
 
+export interface UserSummary {
+  id: string;
+  firstName: string;
+  lastName: string;
+  nickname: string | null;
+  avatarUrl: string | null;
+}
+
 @Injectable()
 export class ShoppingService {
-  constructor(private readonly db: DatabaseService) {}
-
-  // ==================== SHOPPING LISTS ====================
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createShoppingList(dto: CreateShoppingListDto, userId: string) {
+    await this.membership.assertModuleMember(userId, dto.moduleId);
+
     return this.db.shoppingList.create({
       data: {
         moduleId: dto.moduleId,
@@ -43,10 +53,27 @@ export class ShoppingService {
     });
   }
 
-  async getShoppingLists(query: ShoppingListQueryDto) {
-    const where: any = {};
+  async getShoppingLists(query: ShoppingListQueryDto, userId?: string) {
+    const where: Prisma.ShoppingListWhereInput = {};
 
-    if (query.moduleId) {
+    if (userId) {
+      const isAdmin = await this.membership.isAdmin(userId);
+      if (isAdmin) {
+        if (query.moduleId) {
+          where.moduleId = query.moduleId;
+        }
+      } else {
+        if (query.moduleId) {
+          await this.membership.assertModuleMember(userId, query.moduleId);
+        }
+        const moduleId =
+          query.moduleId ?? (await this.membership.getUserModuleId(userId));
+        if (!moduleId) {
+          return [];
+        }
+        where.moduleId = moduleId;
+      }
+    } else if (query.moduleId) {
       where.moduleId = query.moduleId;
     }
 
@@ -65,7 +92,7 @@ export class ShoppingService {
     });
   }
 
-  async getShoppingListById(id: string) {
+  async getShoppingListById(id: string, userId?: string) {
     const list = await this.db.shoppingList.findUnique({
       where: { id },
       include: {
@@ -97,6 +124,10 @@ export class ShoppingService {
       throw new NotFoundException("Shopping list not found");
     }
 
+    if (userId) {
+      await this.membership.assertModuleMember(userId, list.moduleId);
+    }
+
     return list;
   }
 
@@ -110,6 +141,8 @@ export class ShoppingService {
     if (!list) {
       throw new NotFoundException("Shopping list not found");
     }
+
+    await this.membership.assertModuleMember(userId, list.moduleId);
 
     return this.db.shoppingList.update({
       where: { id },
@@ -128,13 +161,23 @@ export class ShoppingService {
       throw new NotFoundException("Shopping list not found");
     }
 
+    await this.membership.assertModuleMember(userId, list.moduleId);
+
     await this.db.shoppingList.delete({ where: { id } });
     return { message: "Shopping list deleted successfully" };
   }
 
-  // ==================== SHOPPING ITEMS ====================
-
   async addShoppingItem(dto: CreateShoppingItemDto, userId: string) {
+    const list = await this.db.shoppingList.findUnique({
+      where: { id: dto.shoppingListId },
+    });
+
+    if (!list) {
+      throw new NotFoundException("Shopping list not found");
+    }
+
+    await this.membership.assertModuleMember(userId, list.moduleId);
+
     return this.db.shoppingItem.create({
       data: {
         shoppingListId: dto.shoppingListId,
@@ -157,18 +200,31 @@ export class ShoppingService {
   ) {
     const item = await this.db.shoppingItem.findUnique({
       where: { id },
+      include: { shoppingList: true },
     });
 
     if (!item) {
       throw new NotFoundException("Shopping item not found");
     }
 
-    const updateData: any = {};
-    if (dto.name !== undefined) updateData.name = dto.name;
-    if (dto.quantity !== undefined) updateData.quantity = dto.quantity;
-    if (dto.unit !== undefined) updateData.unit = dto.unit;
-    if (dto.estimatedPrice !== undefined)
+    await this.membership.assertModuleMember(
+      userId,
+      item.shoppingList.moduleId,
+    );
+
+    const updateData: Prisma.ShoppingItemUncheckedUpdateInput = {};
+    if (dto.name !== undefined) {
+      updateData.name = dto.name;
+    }
+    if (dto.quantity !== undefined) {
+      updateData.quantity = dto.quantity;
+    }
+    if (dto.unit !== undefined) {
+      updateData.unit = dto.unit;
+    }
+    if (dto.estimatedPrice !== undefined) {
       updateData.estimatedPrice = dto.estimatedPrice;
+    }
 
     if (dto.isPurchased !== undefined) {
       updateData.isPurchased = dto.isPurchased;
@@ -192,29 +248,45 @@ export class ShoppingService {
   }
 
   async deleteShoppingItem(id: string, userId: string) {
-    const item = await this.db.shoppingItem.findUnique({ where: { id } });
+    const item = await this.db.shoppingItem.findUnique({
+      where: { id },
+      include: { shoppingList: true },
+    });
 
     if (!item) {
       throw new NotFoundException("Shopping item not found");
     }
+
+    await this.membership.assertModuleMember(
+      userId,
+      item.shoppingList.moduleId,
+    );
 
     await this.db.shoppingItem.delete({ where: { id } });
     return { message: "Shopping item deleted successfully" };
   }
 
   async toggleItemPurchased(id: string, userId: string) {
-    const item = await this.db.shoppingItem.findUnique({ where: { id } });
+    const item = await this.db.shoppingItem.findUnique({
+      where: { id },
+      include: { shoppingList: true },
+    });
 
     if (!item) {
       throw new NotFoundException("Shopping item not found");
     }
 
+    await this.membership.assertModuleMember(
+      userId,
+      item.shoppingList.moduleId,
+    );
+
     return this.db.shoppingItem.update({
       where: { id },
       data: {
         isPurchased: !item.isPurchased,
-        purchasedAt: !item.isPurchased ? new Date() : null,
-        purchasedById: !item.isPurchased ? userId : null,
+        purchasedAt: item.isPurchased ? null : new Date(),
+        purchasedById: item.isPurchased ? null : userId,
       },
       include: {
         addedBy: { select: userSelect },
@@ -223,15 +295,14 @@ export class ShoppingService {
     });
   }
 
-  // ==================== SHOPPING ROTATION ====================
-
-  async createShoppingRotation(dto: CreateShoppingRotationDto, userId: string) {
-    // Get the shopping list for this module
+  async createShoppingRotation(
+    dto: CreateShoppingRotationDto,
+    _userId: string,
+  ) {
     let shoppingList = await this.db.shoppingList.findFirst({
       where: { moduleId: dto.moduleId },
     });
 
-    // Create default shopping list if none exists
     if (!shoppingList) {
       shoppingList = await this.db.shoppingList.create({
         data: {
@@ -241,7 +312,6 @@ export class ShoppingService {
       });
     }
 
-    // Create rotation entries for each user
     const rotations = await Promise.all(
       dto.userIds.map((uid, index) =>
         this.db.shoppingRotation.create({
@@ -303,14 +373,11 @@ export class ShoppingService {
       throw new NotFoundException("Shopping list not found for this module");
     }
 
-    // Update rotation with new user order if provided
     if (dto.userIds && dto.userIds.length > 0) {
-      // Delete existing rotations
       await this.db.shoppingRotation.deleteMany({
         where: { shoppingListId: shoppingList.id },
       });
 
-      // Create new rotations
       await Promise.all(
         dto.userIds.map((uid, index) =>
           this.db.shoppingRotation.create({
@@ -348,7 +415,6 @@ export class ShoppingService {
     const currentIndex = rotations.findIndex((r) => r.isCurrentTurn);
     const nextIndex = (currentIndex + 1) % rotations.length;
 
-    // Update current to false
     if (currentIndex >= 0) {
       await this.db.shoppingRotation.update({
         where: { id: rotations[currentIndex].id },
@@ -356,7 +422,6 @@ export class ShoppingService {
       });
     }
 
-    // Update next to true
     await this.db.shoppingRotation.update({
       where: { id: rotations[nextIndex].id },
       data: { isCurrentTurn: true },
@@ -364,8 +429,6 @@ export class ShoppingService {
 
     return this.getShoppingRotation(moduleId);
   }
-
-  // ==================== SHOPPING PURCHASES ====================
 
   async createShoppingPurchase(dto: CreateShoppingPurchaseDto, userId: string) {
     const shoppingList = await this.db.shoppingList.findUnique({
@@ -376,11 +439,11 @@ export class ShoppingService {
       throw new NotFoundException("Shopping list not found");
     }
 
-    // Count items being purchased
+    await this.membership.assertModuleMember(userId, shoppingList.moduleId);
+
     let itemCount = 0;
     if (dto.itemIds && dto.itemIds.length > 0) {
       itemCount = dto.itemIds.length;
-      // Mark items as purchased
       await this.db.shoppingItem.updateMany({
         where: { id: { in: dto.itemIds } },
         data: {
@@ -391,7 +454,6 @@ export class ShoppingService {
       });
     }
 
-    // Create the purchase
     const purchase = await this.db.shoppingPurchase.create({
       data: {
         shoppingListId: dto.shoppingListId,
@@ -408,17 +470,25 @@ export class ShoppingService {
       },
     });
 
-    // Advance rotation
     try {
       await this.advanceShoppingRotation(shoppingList.moduleId);
     } catch {
-      // Rotation might not exist
     }
 
     return purchase;
   }
 
-  async getShoppingPurchases(shoppingListId: string) {
+  async getShoppingPurchases(shoppingListId: string, userId?: string) {
+    if (userId) {
+      const list = await this.db.shoppingList.findUnique({
+        where: { id: shoppingListId },
+      });
+      if (!list) {
+        throw new NotFoundException("Shopping list not found");
+      }
+      await this.membership.assertModuleMember(userId, list.moduleId);
+    }
+
     return this.db.shoppingPurchase.findMany({
       where: { shoppingListId },
       include: {
@@ -449,8 +519,6 @@ export class ShoppingService {
     });
   }
 
-  // ==================== STATS ====================
-
   async getShoppingStats(moduleId: string) {
     const lists = await this.db.shoppingList.findMany({
       where: { moduleId },
@@ -463,7 +531,7 @@ export class ShoppingService {
     const totalLists = lists.length;
     const totalItems = lists.reduce((sum, l) => sum + l.items.length, 0);
     const purchasedItems = lists.reduce(
-      (sum, l) => sum + l.items.filter((i) => i.isPurchased).length,
+      (sum, l) => sum + l.items.filter((index) => index.isPurchased).length,
       0,
     );
     const totalSpent = lists.reduce(
@@ -472,7 +540,6 @@ export class ShoppingService {
       0,
     );
 
-    // Get spending by user
     const purchases = await this.db.shoppingPurchase.findMany({
       where: {
         shoppingList: { moduleId },
@@ -482,22 +549,24 @@ export class ShoppingService {
       },
     });
 
-    const spendingByUser = purchases.reduce(
-      (acc, p) => {
-        const uId = p.userId;
-        if (!acc[uId]) {
-          acc[uId] = {
-            user: p.user,
-            totalSpent: 0,
-            purchaseCount: 0,
-          };
-        }
-        acc[uId].totalSpent += p.totalAmount;
-        acc[uId].purchaseCount += 1;
-        return acc;
-      },
-      {} as Record<string, any>,
-    );
+    const spendingByUser = purchases.reduce<
+      Record<
+        string,
+        { user: UserSummary; totalSpent: number; purchaseCount: number }
+      >
+    >((accumulator, p) => {
+      const uId = p.userId;
+      if (!accumulator[uId]) {
+        accumulator[uId] = {
+          user: p.user,
+          totalSpent: 0,
+          purchaseCount: 0,
+        };
+      }
+      accumulator[uId].totalSpent += p.totalAmount;
+      accumulator[uId].purchaseCount += 1;
+      return accumulator;
+    }, {});
 
     return {
       totalLists,

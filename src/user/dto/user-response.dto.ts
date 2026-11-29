@@ -72,3 +72,23 @@ export function userToResponseDto(user: User): UserResponseDto {
     updatedAt: user.updatedAt,
   };
 }
+
+export interface PublicUserDto {
+  id: string;
+  firstName: string;
+  lastName: string;
+  nickname?: string | null;
+  avatarUrl?: string | null;
+  points: number;
+}
+
+export function userToPublicDto(user: User): PublicUserDto {
+  return {
+    id: user.id,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    nickname: user.nickname,
+    avatarUrl: user.avatarUrl,
+    points: user.points,
+  };
+}

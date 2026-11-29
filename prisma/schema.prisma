@@ -1,5 +1,3 @@
-// Modułownik - PWr Student Companion App
-// Database Schema for MVP
 
 generator client {
   provider = "prisma-client-js"
@@ -9,9 +7,6 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
-
-// ==================== LOCATION HIERARCHY ====================
-// Campus → Dorm → Floor → Module → Room
 
 model Campus {
   id          String   @id @default(cuid())
@@ -94,6 +89,7 @@ model Room {
   number    String // Room number
   capacity  Int      @default(2)
   moduleId  String
+  inviteCode String  @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -102,8 +98,6 @@ model Room {
 
   @@unique([moduleId, number])
 }
-
-// ==================== USER & AUTH ====================
 
 model User {
   id           String   @id @default(cuid())
@@ -119,6 +113,7 @@ model User {
   yearOfStudy  Int?
   isVerified   Boolean  @default(false)
   isAdmin      Boolean  @default(false)
+  isBanned     Boolean  @default(false)
   points       Int      @default(0) // Gamification points
   roomId       String? // Current room assignment
   createdAt    DateTime @default(now())
@@ -139,20 +134,20 @@ model User {
   reportedReports    Report[]          @relation("ReportedUser")
   reactions          Reaction[]
 
-  // Chores Management
+  blocking  Block[] @relation("Blocker")
+  blockedBy Block[] @relation("Blocked")
+
   createdChores        Chore[]              @relation("ChoreCreator")
   choreAssignments     ChoreAssignment[]
   choreLogs            ChoreLog[]           @relation("ChoreLogUser")
   moduleMessages       ModuleMessage[]
   moduleMessageReplies ModuleMessageReply[]
 
-  // Shopping
   shoppingItemsAdded     ShoppingItem[]     @relation("ShoppingItemAddedBy")
   shoppingItemsPurchased ShoppingItem[]     @relation("ShoppingItemPurchasedBy")
   shoppingRotations      ShoppingRotation[]
   shoppingPurchases      ShoppingPurchase[]
 
-  // Finance
   expensesPaid     Expense[]        @relation("ExpensePaidBy")
   expenseSplits    ExpenseSplit[]
   budgets          Budget[]
@@ -161,38 +156,33 @@ model User {
   settlementsOwed  Settlement[]     @relation("SettlementFrom")
   settlementsOwing Settlement[]     @relation("SettlementTo")
 
-  // Services (3.2)
   serviceProvider ServiceProvider?
   serviceBookings ServiceBooking[] @relation("ServiceClient")
   serviceReviews  ServiceReview[]  @relation("ServiceReviewer")
 
-  // Food Sharing (3.3)
   foodListings     FoodListing[] @relation("FoodOwner")
   foodReservations FoodListing[] @relation("FoodReserver")
 
-  // Issues (3.5)
   issues        Issue[]        @relation("IssueAuthor")
   issueVotes    IssueVote[]
   issueComments IssueComment[] @relation("IssueCommentAuthor")
 
-  // Reviews (3.6)
   locationReviews LocationReview[] @relation("LocationReviewAuthor")
   locationWishes  LocationWish[]   @relation("WishAuthor")
   wishVotes       WishVote[]
 
-  // Groups (3.7)
   createdGroups       CommunityGroup[]     @relation("GroupCreator")
   groupMemberships    GroupMember[]
   groupMessages       GroupMessage[]       @relation("GroupMessageAuthor")
   groupEventsCreated  GroupEvent[]         @relation("GroupEventCreator")
   groupEventAttendees GroupEventAttendee[]
 
-  // Alerts (3.9)
   alerts             LocalAlert[]        @relation("AlertAuthor")
   alertVerifications AlertVerification[]
-}
 
-// ==================== POSTS & FEED ====================
+  authTokens AuthToken[]
+  uploads    Upload[]
+}
 
 enum PostType {
   ANNOUNCEMENT // Official announcements
@@ -258,6 +248,7 @@ model Comment {
   parent    Comment?   @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies   Comment[]  @relation("CommentReplies")
   reactions Reaction[]
+  reports   Report[]
 
   @@index([postId])
 }
@@ -277,8 +268,6 @@ model Reaction {
   @@unique([userId, postId, emoji])
   @@unique([userId, commentId, emoji])
 }
-
-// ==================== EVENTS ====================
 
 model Event {
   id           String    @id @default(cuid())
@@ -328,8 +317,6 @@ model EventAttendee {
 
   @@unique([userId, eventId])
 }
-
-// ==================== MARKETPLACE ====================
 
 enum ItemCategory {
   ELECTRONICS
@@ -384,8 +371,6 @@ model MarketItem {
   @@index([scope, campusId])
 }
 
-// ==================== REAL-TIME CHAT ====================
-
 model Chat {
   id        String   @id @default(cuid())
   name      String? // For group chats
@@ -421,14 +406,13 @@ model Message {
   isRead     Boolean  @default(false)
   createdAt  DateTime @default(now())
 
-  chat     Chat  @relation(fields: [chatId], references: [id], onDelete: Cascade)
-  sender   User  @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
-  receiver User? @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: SetNull)
+  chat     Chat    @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  sender   User    @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User?   @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: SetNull)
+  reports  Report[]
 
   @@index([chatId, createdAt])
 }
-
-// ==================== GAMIFICATION ====================
 
 enum PointAction {
   POST_CREATED
@@ -455,8 +439,6 @@ model PointLog {
   @@index([userId])
   @@index([createdAt])
 }
-
-// ==================== NOTIFICATIONS ====================
 
 enum NotificationType {
   NEW_COMMENT
@@ -485,8 +467,6 @@ model Notification {
   @@index([createdAt])
 }
 
-// ==================== REPORTS & MODERATION ====================
-
 enum ReportReason {
   SPAM
   INAPPROPRIATE
@@ -510,15 +490,17 @@ model Report {
   authorId       String
   reportedUserId String?
   postId         String?
+  commentId      String?
+  messageId      String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  author       User  @relation("ReportAuthor", fields: [authorId], references: [id], onDelete: Cascade)
-  reportedUser User? @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: SetNull)
-  post         Post? @relation(fields: [postId], references: [id], onDelete: SetNull)
+  author       User     @relation("ReportAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  reportedUser User?    @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: SetNull)
+  post         Post?    @relation(fields: [postId], references: [id], onDelete: SetNull)
+  comment      Comment? @relation(fields: [commentId], references: [id], onDelete: SetNull)
+  message      Message? @relation(fields: [messageId], references: [id], onDelete: SetNull)
 }
-
-// ==================== CHORES MANAGEMENT ====================
 
 enum ChoreFrequency {
   DAILY
@@ -592,7 +574,6 @@ model ChoreLog {
   @@index([scheduledAt])
 }
 
-// Anonymous module messages for conflict resolution
 model ModuleMessage {
   id          String   @id @default(cuid())
   content     String
@@ -623,8 +604,6 @@ model ModuleMessageReply {
 
   @@index([moduleMessageId])
 }
-
-// ==================== SHOPPING ROTATION ====================
 
 model ShoppingList {
   id        String   @id @default(cuid())
@@ -692,8 +671,6 @@ model ShoppingPurchase {
   @@index([shoppingListId])
   @@index([userId])
 }
-
-// ==================== FINANCE TRACKER ====================
 
 enum ExpenseCategory {
   RENT
@@ -767,8 +744,6 @@ model Budget {
   @@unique([userId, category, period])
 }
 
-// ==================== INVOICES & SETTLEMENTS ====================
-
 enum InvoiceStatus {
   DRAFT
   SENT
@@ -825,7 +800,6 @@ model InvoicePayment {
   @@index([userId])
 }
 
-// Settlement tracking for debts between users
 model Settlement {
   id          String    @id @default(cuid())
   fromUserId  String // Who owes
@@ -845,8 +819,6 @@ model Settlement {
   @@index([toUserId])
   @@index([moduleId])
 }
-
-// ==================== MICRO-SERVICES (3.2) ====================
 
 enum ServiceCategory {
   TUTORING // Korepetycje
@@ -945,8 +917,6 @@ model ServiceReview {
   reviewer User            @relation("ServiceReviewer", fields: [reviewerId], references: [id], onDelete: Cascade)
 }
 
-// ==================== PERISHABLE FOOD SHARING (3.3) ====================
-
 enum FoodCategory {
   DAIRY
   MEAT
@@ -993,8 +963,6 @@ model FoodListing {
   @@index([expiresAt])
   @@index([category])
 }
-
-// ==================== ISSUES & INCIDENTS (3.5) ====================
 
 enum IssueCategory {
   TECHNICAL // Plumbing, electrical, etc.
@@ -1075,8 +1043,6 @@ model IssueComment {
   @@index([issueId])
 }
 
-// ==================== REVIEWS & RATINGS (3.6) ====================
-
 enum ReviewTargetType {
   FLOOR
   MODULE
@@ -1104,7 +1070,6 @@ model LocationReview {
   @@index([targetType, targetId])
 }
 
-// Wishlist/Needs for locations
 model LocationWish {
   id          String           @id @default(cuid())
   title       String
@@ -1133,8 +1098,6 @@ model WishVote {
 
   @@unique([wishId, userId])
 }
-
-// ==================== LOCAL COMMUNITIES/GROUPS (3.7) ====================
 
 enum GroupCategory {
   SPORTS
@@ -1238,8 +1201,6 @@ model GroupEventAttendee {
   @@unique([eventId, userId])
 }
 
-// ==================== LOCAL ALERTS (3.9) ====================
-
 enum AlertType {
   SAFETY // Security concerns
   SERVICE // Elevator, utilities maintenance
@@ -1290,4 +1251,51 @@ model AlertVerification {
   user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([alertId, userId])
+}
+
+enum TokenPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+  REFRESH
+}
+
+model AuthToken {
+  id        String       @id @default(cuid())
+  tokenHash String       @unique
+  purpose   TokenPurpose
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+}
+
+model Upload {
+  id           String   @id @default(cuid())
+  filename     String   @unique
+  originalName String?
+  mimeType     String
+  size         Int
+  userId       String
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker User @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
 }

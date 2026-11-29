@@ -28,17 +28,18 @@ import { GroupsService } from "./groups.service";
 export class GroupsController {
   constructor(private groupsService: GroupsService) {}
 
-  // ============ GROUPS ============
-
   @Post()
   @UseGuards(JwtAuthGuard)
-  createGroup(@CurrentUserId() userId: string, @Body() dto: CreateGroupDto) {
+  async createGroup(
+    @CurrentUserId() userId: string,
+    @Body() dto: CreateGroupDto,
+  ) {
     return this.groupsService.createGroup(userId, dto);
   }
 
   @Get()
   @UseGuards(OptionalJwtAuthGuard)
-  getGroups(
+  async getGroups(
     @CurrentUserId() userId: string | null,
     @Query() query: GroupQueryDto,
   ) {
@@ -47,18 +48,18 @@ export class GroupsController {
 
   @Get("my")
   @UseGuards(JwtAuthGuard)
-  getMyGroups(@CurrentUserId() userId: string) {
+  async getMyGroups(@CurrentUserId() userId: string) {
     return this.groupsService.getMyGroups(userId);
   }
 
   @Get(":groupId")
-  getGroup(@Param("groupId") groupId: string) {
+  async getGroup(@Param("groupId") groupId: string) {
     return this.groupsService.getGroupById(groupId);
   }
 
   @Patch(":groupId")
   @UseGuards(JwtAuthGuard)
-  updateGroup(
+  async updateGroup(
     @CurrentUserId() userId: string,
     @Param("groupId") groupId: string,
     @Body() dto: UpdateGroupDto,
@@ -68,18 +69,16 @@ export class GroupsController {
 
   @Delete(":groupId")
   @UseGuards(JwtAuthGuard)
-  deleteGroup(
+  async deleteGroup(
     @CurrentUserId() userId: string,
     @Param("groupId") groupId: string,
   ) {
     return this.groupsService.deleteGroup(userId, groupId);
   }
 
-  // ============ MEMBERSHIP ============
-
   @Post(":groupId/join")
   @UseGuards(JwtAuthGuard)
-  joinGroup(
+  async joinGroup(
     @CurrentUserId() userId: string,
     @Param("groupId") groupId: string,
   ) {
@@ -88,7 +87,7 @@ export class GroupsController {
 
   @Post(":groupId/leave")
   @UseGuards(JwtAuthGuard)
-  leaveGroup(
+  async leaveGroup(
     @CurrentUserId() userId: string,
     @Param("groupId") groupId: string,
   ) {
@@ -97,7 +96,7 @@ export class GroupsController {
 
   @Get(":groupId/membership")
   @UseGuards(JwtAuthGuard)
-  checkMembership(
+  async checkMembership(
     @CurrentUserId() userId: string,
     @Param("groupId") groupId: string,
   ) {
@@ -106,7 +105,7 @@ export class GroupsController {
 
   @Patch(":groupId/members/:memberId/role")
   @UseGuards(JwtAuthGuard)
-  updateMemberRole(
+  async updateMemberRole(
     @CurrentUserId() userId: string,
     @Param("groupId") groupId: string,
     @Param("memberId") memberId: string,
@@ -117,7 +116,7 @@ export class GroupsController {
 
   @Delete(":groupId/members/:memberId")
   @UseGuards(JwtAuthGuard)
-  removeMember(
+  async removeMember(
     @CurrentUserId() userId: string,
     @Param("groupId") groupId: string,
     @Param("memberId") memberId: string,
@@ -127,18 +126,16 @@ export class GroupsController {
 
   @Get(":groupId/members")
   @UseGuards(OptionalJwtAuthGuard)
-  getMembers(
+  async getMembers(
     @CurrentUserId() userId: string | null,
     @Param("groupId") groupId: string,
   ) {
     return this.groupsService.getMembers(userId, groupId);
   }
 
-  // ============ GROUP MESSAGES ============
-
   @Post(":groupId/messages")
   @UseGuards(JwtAuthGuard)
-  postMessage(
+  async postMessage(
     @CurrentUserId() userId: string,
     @Param("groupId") groupId: string,
     @Body() dto: CreateGroupMessageDto,
@@ -148,7 +145,7 @@ export class GroupsController {
 
   @Get(":groupId/messages")
   @UseGuards(JwtAuthGuard)
-  getMessages(
+  async getMessages(
     @CurrentUserId() userId: string,
     @Param("groupId") groupId: string,
     @Query() query: GroupMessageQueryDto,
@@ -158,7 +155,7 @@ export class GroupsController {
 
   @Delete(":groupId/messages/:messageId")
   @UseGuards(JwtAuthGuard)
-  deleteMessage(
+  async deleteMessage(
     @CurrentUserId() userId: string,
     @Param("groupId") groupId: string,
     @Param("messageId") messageId: string,
@@ -166,11 +163,9 @@ export class GroupsController {
     return this.groupsService.deleteMessage(userId, groupId, messageId);
   }
 
-  // ============ GROUP EVENTS ============
-
   @Post(":groupId/events")
   @UseGuards(JwtAuthGuard)
-  createEvent(
+  async createEvent(
     @CurrentUserId() userId: string,
     @Param("groupId") groupId: string,
     @Body() dto: CreateGroupEventDto,
@@ -180,7 +175,7 @@ export class GroupsController {
 
   @Get(":groupId/events")
   @UseGuards(OptionalJwtAuthGuard)
-  getEvents(
+  async getEvents(
     @CurrentUserId() userId: string | null,
     @Param("groupId") groupId: string,
   ) {
@@ -189,7 +184,7 @@ export class GroupsController {
 
   @Get(":groupId/events/:eventId")
   @UseGuards(JwtAuthGuard)
-  getEvent(
+  async getEvent(
     @CurrentUserId() userId: string,
     @Param("groupId") groupId: string,
     @Param("eventId") eventId: string,
@@ -199,7 +194,7 @@ export class GroupsController {
 
   @Patch(":groupId/events/:eventId")
   @UseGuards(JwtAuthGuard)
-  updateEvent(
+  async updateEvent(
     @CurrentUserId() userId: string,
     @Param("groupId") groupId: string,
     @Param("eventId") eventId: string,
@@ -210,7 +205,7 @@ export class GroupsController {
 
   @Post(":groupId/events/:eventId/attend")
   @UseGuards(JwtAuthGuard)
-  attendEvent(
+  async attendEvent(
     @CurrentUserId() userId: string,
     @Param("groupId") groupId: string,
     @Param("eventId") eventId: string,
@@ -220,7 +215,7 @@ export class GroupsController {
 
   @Delete(":groupId/events/:eventId")
   @UseGuards(JwtAuthGuard)
-  deleteEvent(
+  async deleteEvent(
     @CurrentUserId() userId: string,
     @Param("groupId") groupId: string,
     @Param("eventId") eventId: string,

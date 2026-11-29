@@ -8,9 +8,12 @@ import {
   Post,
   UseGuards,
 } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 
 import { CurrentUser, Public } from "../auth/decorators";
 import { JwtAuthGuard } from "../auth/guards";
+import { RequireAdmin } from "../auth/roles/role.decorator";
+import { AdminGuard } from "../auth/roles/role.guard";
 import {
   AssignRoomDto,
   CreateCampusDto,
@@ -18,6 +21,7 @@ import {
   CreateFloorDto,
   CreateModuleDto,
   CreateRoomDto,
+  JoinRoomDto,
 } from "./dto";
 import { LocationsService } from "./locations.service";
 
@@ -25,7 +29,6 @@ import { LocationsService } from "./locations.service";
 export class LocationsController {
   constructor(private locationsService: LocationsService) {}
 
-  // ==================== CAMPUS ====================
   @Public()
   @Get("campuses")
   async getAllCampuses() {
@@ -38,13 +41,13 @@ export class LocationsController {
     return this.locationsService.getCampusById(id);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @RequireAdmin()
   @Post("campuses")
   async createCampus(@Body() dto: CreateCampusDto) {
     return this.locationsService.createCampus(dto);
   }
 
-  // ==================== DORM ====================
   @Public()
   @Get("dorms")
   async getAllDorms() {
@@ -63,13 +66,13 @@ export class LocationsController {
     return this.locationsService.getAllDorms(campusId);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @RequireAdmin()
   @Post("dorms")
   async createDorm(@Body() dto: CreateDormDto) {
     return this.locationsService.createDorm(dto);
   }
 
-  // ==================== FLOOR ====================
   @Public()
   @Get("dorms/:dormId/floors")
   async getFloorsByDorm(@Param("dormId") dormId: string) {
@@ -82,46 +85,86 @@ export class LocationsController {
     return this.locationsService.getFloorById(id);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @RequireAdmin()
   @Post("floors")
   async createFloor(@Body() dto: CreateFloorDto) {
     return this.locationsService.createFloor(dto);
   }
 
-  // ==================== MODULE ====================
+  @Public()
+  @Get("floors/:floorId/modules")
+  async getModulesByFloor(@Param("floorId") floorId: string) {
+    return this.locationsService.getModulesByFloor(floorId);
+  }
+
   @Public()
   @Get("modules/:id")
   async getModuleById(@Param("id") id: string) {
     return this.locationsService.getModuleById(id);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @RequireAdmin()
   @Post("modules")
   async createModule(@Body() dto: CreateModuleDto) {
     return this.locationsService.createModule(dto);
   }
 
-  // ==================== ROOM ====================
+  @Public()
+  @Get("modules/:moduleId/rooms")
+  async getRoomsByModule(@Param("moduleId") moduleId: string) {
+    return this.locationsService.getRoomsByModule(moduleId);
+  }
+
   @Public()
   @Get("rooms/:id")
   async getRoomById(@Param("id") id: string) {
     return this.locationsService.getRoomById(id);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @RequireAdmin()
   @Post("rooms")
   async createRoom(@Body() dto: CreateRoomDto) {
     return this.locationsService.createRoom(dto);
   }
 
-  // ==================== USER ROOM ASSIGNMENT ====================
-  @UseGuards(JwtAuthGuard)
-  @Patch("my-room")
-  async assignMyRoom(
-    @CurrentUser() user: { userId: string },
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @RequireAdmin()
+  @Patch("users/:userId/room")
+  async assignUserRoom(
+    @Param("userId") userId: string,
     @Body() dto: AssignRoomDto,
   ) {
-    return this.locationsService.assignUserToRoom(user.userId, dto.roomId);
+    return this.locationsService.assignUserToRoom(userId, dto.roomId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Patch("my-room")
+  async joinMyRoom(
+    @CurrentUser() user: { userId: string },
+    @Body() dto: JoinRoomDto,
+  ) {
+    return this.locationsService.joinRoomByInviteCode(
+      user.userId,
+      dto.inviteCode,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @RequireAdmin()
+  @Get("rooms/:id/invite-code")
+  async getRoomInviteCode(@Param("id") id: string) {
+    return this.locationsService.getRoomInviteCode(id);
+  }
+
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @RequireAdmin()
+  @Post("rooms/:id/invite-code/regenerate")
+  async regenerateRoomInviteCode(@Param("id") id: string) {
+    return this.locationsService.regenerateRoomInviteCode(id);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -130,7 +173,6 @@ export class LocationsController {
     return this.locationsService.removeUserFromRoom(user.userId);
   }
 
-  // ==================== HIERARCHY ====================
   @Public()
   @Get("hierarchy")
   async getFullHierarchy() {

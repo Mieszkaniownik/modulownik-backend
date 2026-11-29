@@ -28,11 +28,9 @@ import { ServicesService } from "./services.service";
 export class ServicesController {
   constructor(private readonly servicesService: ServicesService) {}
 
-  // ==================== PROVIDER ENDPOINTS ====================
-
   @Post("provider")
   @UseGuards(JwtAuthGuard)
-  createProvider(
+  async createProvider(
     @CurrentUserId() userId: string,
     @Body() dto: CreateProviderDto,
   ) {
@@ -41,29 +39,27 @@ export class ServicesController {
 
   @Get("provider/me")
   @UseGuards(JwtAuthGuard)
-  getMyProvider(@CurrentUserId() userId: string) {
+  async getMyProvider(@CurrentUserId() userId: string) {
     return this.servicesService.getMyProvider(userId);
   }
 
   @Get("provider/:id")
-  getProvider(@Param("id") id: string) {
+  async getProvider(@Param("id") id: string) {
     return this.servicesService.getProvider(id);
   }
 
   @Patch("provider")
   @UseGuards(JwtAuthGuard)
-  updateProvider(
+  async updateProvider(
     @CurrentUserId() userId: string,
     @Body() dto: UpdateProviderDto,
   ) {
     return this.servicesService.updateProvider(userId, dto);
   }
 
-  // ==================== SERVICE LISTING ENDPOINTS ====================
-
   @Post("listings")
   @UseGuards(JwtAuthGuard)
-  createServiceListing(
+  async createServiceListing(
     @CurrentUserId() userId: string,
     @Body() dto: CreateServiceListingDto,
   ) {
@@ -71,18 +67,18 @@ export class ServicesController {
   }
 
   @Get("listings")
-  getServices(@Query() query: ServiceQueryDto) {
+  async getServices(@Query() query: ServiceQueryDto) {
     return this.servicesService.getServices(query);
   }
 
   @Get("listings/:id")
-  getServiceById(@Param("id") id: string) {
+  async getServiceById(@Param("id") id: string) {
     return this.servicesService.getServiceById(id);
   }
 
   @Patch("listings/:id")
   @UseGuards(JwtAuthGuard)
-  updateServiceListing(
+  async updateServiceListing(
     @CurrentUserId() userId: string,
     @Param("id") id: string,
     @Body() dto: UpdateServiceListingDto,
@@ -92,18 +88,16 @@ export class ServicesController {
 
   @Delete("listings/:id")
   @UseGuards(JwtAuthGuard)
-  deleteServiceListing(
+  async deleteServiceListing(
     @CurrentUserId() userId: string,
     @Param("id") id: string,
   ) {
     return this.servicesService.deleteServiceListing(userId, id);
   }
 
-  // ==================== BOOKING ENDPOINTS ====================
-
   @Post("bookings")
   @UseGuards(JwtAuthGuard)
-  createBooking(
+  async createBooking(
     @CurrentUserId() userId: string,
     @Body() dto: CreateBookingDto,
   ) {
@@ -112,13 +106,13 @@ export class ServicesController {
 
   @Get("bookings/my")
   @UseGuards(JwtAuthGuard)
-  getMyBookings(@CurrentUserId() userId: string) {
+  async getMyBookings(@CurrentUserId() userId: string) {
     return this.servicesService.getMyBookings(userId);
   }
 
   @Patch("bookings/:id/status")
   @UseGuards(JwtAuthGuard)
-  updateBookingStatus(
+  async updateBookingStatus(
     @CurrentUserId() userId: string,
     @Param("id") id: string,
     @Body() dto: UpdateBookingStatusDto,
@@ -126,11 +120,9 @@ export class ServicesController {
     return this.servicesService.updateBookingStatus(userId, id, dto);
   }
 
-  // ==================== REVIEW ENDPOINTS ====================
-
   @Post("reviews")
   @UseGuards(JwtAuthGuard)
-  createReview(
+  async createReview(
     @CurrentUserId() userId: string,
     @Body() dto: CreateServiceReviewDto,
   ) {
@@ -138,7 +130,7 @@ export class ServicesController {
   }
 
   @Get("provider/:id/reviews")
-  getProviderReviews(@Param("id") id: string) {
+  async getProviderReviews(@Param("id") id: string) {
     return this.servicesService.getProviderReviews(id);
   }
 }

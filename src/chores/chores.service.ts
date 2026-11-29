@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   AssignChoreDto,
   ChoreQueryDto,
@@ -14,23 +15,35 @@ import {
   CreateModuleMessageDto,
   CreateModuleMessageReplyDto,
   LogChoreDto,
+  MAX_CHORE_POINTS,
   UpdateChoreDto,
 } from "./dto";
 
 @Injectable()
 export class ChoresService {
-  constructor(private db: DatabaseService) {}
-
-  // ==================== CHORES ====================
+  constructor(
+    private db: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createChore(dto: CreateChoreDto, userId: string) {
+    await this.membership.assertModuleMember(userId, dto.moduleId);
+
+    if (dto.assignedUserIds && dto.assignedUserIds.length > 0) {
+      for (const uid of dto.assignedUserIds) {
+        await this.membership.assertUserInModule(uid, dto.moduleId);
+      }
+    }
+
+    const points = Math.min(Math.max(dto.points ?? 10, 0), MAX_CHORE_POINTS);
+
     const chore = await this.db.chore.create({
       data: {
         name: dto.name,
         description: dto.description,
         frequency: dto.frequency,
         customDays: dto.customDays,
-        points: dto.points ?? 10,
+        points,
         moduleId: dto.moduleId,
         createdById: userId,
       },
@@ -54,7 +67,6 @@ export class ChoresService {
       },
     });
 
-    // If assignedUserIds provided, create assignments
     if (dto.assignedUserIds && dto.assignedUserIds.length > 0) {
       const now = new Date();
       await this.db.choreAssignment.createMany({
@@ -71,10 +83,20 @@ export class ChoresService {
     return this.getChoreById(chore.id);
   }
 
-  async getChores(query: ChoreQueryDto) {
+  async getChores(query: ChoreQueryDto, userId: string) {
+    let moduleId = query.moduleId;
+    if (moduleId) {
+      await this.membership.assertModuleMember(userId, moduleId);
+    } else if (!(await this.membership.isAdmin(userId))) {
+      const own = await this.membership.getUserModuleId(userId);
+      if (!own) {
+        return [];
+      }
+      moduleId = own;
+    }
     return this.db.chore.findMany({
       where: {
-        moduleId: query.moduleId,
+        moduleId,
         isActive: query.isActive,
       },
       include: {
@@ -101,6 +123,12 @@ export class ChoresService {
       },
       orderBy: { createdAt: "desc" },
     });
+  }
+
+  async getChoreByIdForUser(id: string, userId: string) {
+    const chore = await this.getChoreById(id);
+    await this.membership.assertModuleMember(userId, chore.moduleId);
+    return chore;
   }
 
   async getChoreById(id: string) {
@@ -155,9 +183,14 @@ export class ChoresService {
       throw new ForbiddenException("Only the creator can update this chore");
     }
 
+    const data: Partial<UpdateChoreDto> = { ...dto };
+    if (dto.points !== undefined) {
+      data.points = Math.min(Math.max(dto.points, 0), MAX_CHORE_POINTS);
+    }
+
     return this.db.chore.update({
       where: { id },
-      data: dto,
+      data,
       include: {
         module: true,
         createdBy: {
@@ -190,12 +223,15 @@ export class ChoresService {
     return { message: "Chore deleted successfully" };
   }
 
-  // ==================== ASSIGNMENTS ====================
+  async assignChore(choreId: string, dto: AssignChoreDto, actorId: string) {
+    const chore = await this.db.chore.findUnique({ where: { id: choreId } });
+    if (!chore) {
+      throw new NotFoundException("Chore not found");
+    }
 
-  async assignChore(choreId: string, dto: AssignChoreDto) {
-    const chore = await this.getChoreById(choreId);
+    await this.membership.assertModuleMember(actorId, chore.moduleId);
+    await this.membership.assertUserInModule(dto.userId, chore.moduleId);
 
-    // Get max order for this chore
     const maxOrder = await this.db.choreAssignment.aggregate({
       where: { choreId },
       _max: { order: true },
@@ -219,30 +255,50 @@ export class ChoresService {
     });
   }
 
-  async removeAssignment(choreId: string, userId: string) {
+  async removeAssignment(choreId: string, userId: string, actorId: string) {
+    const chore = await this.db.chore.findUnique({ where: { id: choreId } });
+    if (!chore) {
+      throw new NotFoundException("Chore not found");
+    }
+
+    await this.membership.assertModuleMember(actorId, chore.moduleId);
+
     await this.db.choreAssignment.deleteMany({
       where: { choreId, userId },
     });
     return { message: "Assignment removed" };
   }
 
-  async rotateChore(choreId: string) {
+  async rotateChore(choreId: string, actorId?: string) {
+    if (actorId) {
+      const chore = await this.db.chore.findUnique({ where: { id: choreId } });
+      if (!chore) {
+        throw new NotFoundException("Chore not found");
+      }
+      await this.membership.assertModuleMember(actorId, chore.moduleId);
+    }
+
+    return this.performRotation(choreId);
+  }
+
+  private async performRotation(choreId: string) {
     const assignments = await this.db.choreAssignment.findMany({
       where: { choreId },
       orderBy: { order: "asc" },
     });
 
-    if (assignments.length === 0) return;
+    if (assignments.length === 0) {
+      return;
+    }
 
     const currentIndex = assignments.findIndex((a) => a.isCurrently);
     const nextIndex = (currentIndex + 1) % assignments.length;
 
-    // Update all assignments
     await this.db.$transaction(
-      assignments.map((a, i) =>
+      assignments.map((a, index) =>
         this.db.choreAssignment.update({
           where: { id: a.id },
-          data: { isCurrently: i === nextIndex },
+          data: { isCurrently: index === nextIndex },
         }),
       ),
     );
@@ -250,10 +306,16 @@ export class ChoresService {
     return this.getChoreById(choreId);
   }
 
-  // ==================== CHORE LOGS ====================
-
   async logChore(choreId: string, userId: string, dto: LogChoreDto) {
     const chore = await this.getChoreById(choreId);
+
+    const assignment = await this.db.choreAssignment.findFirst({
+      where: { choreId, userId },
+    });
+
+    if (!assignment) {
+      throw new ForbiddenException("You are not assigned to this chore");
+    }
 
     const log = await this.db.choreLog.create({
       data: {
@@ -273,7 +335,6 @@ export class ChoresService {
       },
     });
 
-    // Award points if completed
     if (dto.status === ChoreStatus.COMPLETED) {
       await this.db.user.update({
         where: { id: userId },
@@ -288,14 +349,18 @@ export class ChoresService {
         },
       });
 
-      // Auto-rotate to next person
-      await this.rotateChore(choreId);
+      await this.performRotation(choreId);
     }
 
     return log;
   }
 
-  async getChoreLogs(choreId: string, limit = 50) {
+  async getChoreLogs(choreId: string, userId: string, limit = 50) {
+    const chore = await this.db.chore.findUnique({ where: { id: choreId } });
+    if (!chore) {
+      throw new NotFoundException("Chore not found");
+    }
+    await this.membership.assertModuleMember(userId, chore.moduleId);
     return this.db.choreLog.findMany({
       where: { choreId },
       include: {
@@ -304,11 +369,26 @@ export class ChoresService {
         },
       },
       orderBy: { scheduledAt: "desc" },
-      take: limit,
+      take: Math.min(Math.max(limit || 50, 1), 200),
     });
   }
 
-  async getUserChoreStats(userId: string, moduleId?: string) {
+  async getUserChoreStats(
+    userId: string,
+    actorId: string,
+    moduleId?: string,
+  ) {
+    if (userId !== actorId && !(await this.membership.isAdmin(actorId))) {
+      const target = await this.membership.getUserModuleId(userId);
+      if (!target) {
+        throw new ForbiddenException("You do not have access to this user");
+      }
+      await this.membership.assertModuleMember(actorId, target);
+    }
+    return this.computeUserChoreStats(userId, moduleId);
+  }
+
+  private async computeUserChoreStats(userId: string, moduleId?: string) {
     const where = moduleId ? { userId, chore: { moduleId } } : { userId };
 
     const [completed, total] = await Promise.all([
@@ -332,7 +412,8 @@ export class ChoresService {
     };
   }
 
-  async getModuleChoreStats(moduleId: string) {
+  async getModuleChoreStats(moduleId: string, actorId: string) {
+    await this.membership.assertModuleMember(actorId, moduleId);
     const users = await this.db.user.findMany({
       where: { room: { module: { id: moduleId } } },
       select: { id: true, firstName: true, lastName: true, nickname: true },
@@ -340,7 +421,7 @@ export class ChoresService {
 
     const stats = await Promise.all(
       users.map(async (user) => {
-        const userStats = await this.getUserChoreStats(user.id, moduleId);
+        const userStats = await this.computeUserChoreStats(user.id, moduleId);
         return { ...user, ...userStats };
       }),
     );
@@ -348,9 +429,8 @@ export class ChoresService {
     return stats;
   }
 
-  // ==================== MODULE MESSAGES ====================
-
   async createModuleMessage(dto: CreateModuleMessageDto, userId: string) {
+    await this.membership.assertModuleMember(userId, dto.moduleId);
     return this.db.moduleMessage.create({
       data: {
         content: dto.content,
@@ -387,7 +467,8 @@ export class ChoresService {
     });
   }
 
-  async getModuleMessages(moduleId: string) {
+  async getModuleMessages(moduleId: string, actorId: string) {
+    await this.membership.assertModuleMember(actorId, moduleId);
     const messages = await this.db.moduleMessage.findMany({
       where: { moduleId },
       include: {
@@ -413,7 +494,6 @@ export class ChoresService {
       orderBy: { createdAt: "desc" },
     });
 
-    // Hide author for anonymous messages
     return messages.map((m) => ({
       ...m,
       author: m.isAnonymous ? null : m.author,
@@ -436,6 +516,7 @@ export class ChoresService {
     if (!message) {
       throw new NotFoundException("Message not found");
     }
+    await this.membership.assertModuleMember(userId, message.moduleId);
 
     return this.db.moduleMessageReply.create({
       data: {
@@ -467,6 +548,7 @@ export class ChoresService {
     if (!message) {
       throw new NotFoundException("Message not found");
     }
+    await this.membership.assertModuleMember(userId, message.moduleId);
 
     return this.db.moduleMessage.update({
       where: { id: messageId },

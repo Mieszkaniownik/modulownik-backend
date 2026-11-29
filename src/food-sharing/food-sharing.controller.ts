@@ -25,7 +25,7 @@ export class FoodSharingController {
 
   @Post()
   @UseGuards(JwtAuthGuard)
-  createListing(
+  async createListing(
     @CurrentUserId() userId: string,
     @Body() dto: CreateFoodListingDto,
   ) {
@@ -33,12 +33,12 @@ export class FoodSharingController {
   }
 
   @Get()
-  getListings(@Query() query: FoodQueryDto) {
+  async getListings(@Query() query: FoodQueryDto) {
     return this.foodSharingService.getListings(query);
   }
 
   @Get("stats")
-  getStats(
+  async getStats(
     @Query("campusId") campusId?: string,
     @Query("dormId") dormId?: string,
   ) {
@@ -47,18 +47,18 @@ export class FoodSharingController {
 
   @Get("my")
   @UseGuards(JwtAuthGuard)
-  getMyListings(@CurrentUserId() userId: string) {
+  async getMyListings(@CurrentUserId() userId: string) {
     return this.foodSharingService.getMyListings(userId);
   }
 
   @Get(":id")
-  getListingById(@Param("id") id: string) {
+  async getListingById(@Param("id") id: string) {
     return this.foodSharingService.getListingById(id);
   }
 
   @Patch(":id")
   @UseGuards(JwtAuthGuard)
-  updateListing(
+  async updateListing(
     @CurrentUserId() userId: string,
     @Param("id") id: string,
     @Body() dto: UpdateFoodListingDto,
@@ -68,25 +68,34 @@ export class FoodSharingController {
 
   @Post(":id/reserve")
   @UseGuards(JwtAuthGuard)
-  reserveListing(@CurrentUserId() userId: string, @Param("id") id: string) {
+  async reserveListing(
+    @CurrentUserId() userId: string,
+    @Param("id") id: string,
+  ) {
     return this.foodSharingService.reserveListing(userId, id);
   }
 
   @Post(":id/cancel-reservation")
   @UseGuards(JwtAuthGuard)
-  cancelReservation(@CurrentUserId() userId: string, @Param("id") id: string) {
+  async cancelReservation(
+    @CurrentUserId() userId: string,
+    @Param("id") id: string,
+  ) {
     return this.foodSharingService.cancelReservation(userId, id);
   }
 
   @Post(":id/taken")
   @UseGuards(JwtAuthGuard)
-  markAsTaken(@CurrentUserId() userId: string, @Param("id") id: string) {
+  async markAsTaken(@CurrentUserId() userId: string, @Param("id") id: string) {
     return this.foodSharingService.markAsTaken(userId, id);
   }
 
   @Delete(":id")
   @UseGuards(JwtAuthGuard)
-  deleteListing(@CurrentUserId() userId: string, @Param("id") id: string) {
+  async deleteListing(
+    @CurrentUserId() userId: string,
+    @Param("id") id: string,
+  ) {
     return this.foodSharingService.deleteListing(userId, id);
   }
 }

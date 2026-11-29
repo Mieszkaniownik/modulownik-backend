@@ -12,6 +12,7 @@ import {
 
 import { AuthGuard } from "../auth/auth.guard";
 import { CurrentUser } from "../auth/decorators";
+import { ModuleMembershipGuard } from "../membership/module-membership.guard";
 import { ChoresService } from "./chores.service";
 import {
   AssignChoreDto,
@@ -24,14 +25,12 @@ import {
 } from "./dto";
 
 @Controller("chores")
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, ModuleMembershipGuard)
 export class ChoresController {
   constructor(private readonly choresService: ChoresService) {}
 
-  // ==================== CHORES ====================
-
   @Post()
-  createChore(
+  async createChore(
     @Body() dto: CreateChoreDto,
     @CurrentUser() user: { userId: string },
   ) {
@@ -39,17 +38,23 @@ export class ChoresController {
   }
 
   @Get()
-  getChores(@Query() query: ChoreQueryDto) {
-    return this.choresService.getChores(query);
+  async getChores(
+    @Query() query: ChoreQueryDto,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.choresService.getChores(query, user.userId);
   }
 
   @Get(":id")
-  getChoreById(@Param("id") id: string) {
-    return this.choresService.getChoreById(id);
+  async getChoreById(
+    @Param("id") id: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.choresService.getChoreByIdForUser(id, user.userId);
   }
 
   @Patch(":id")
-  updateChore(
+  async updateChore(
     @Param("id") id: string,
     @Body() dto: UpdateChoreDto,
     @CurrentUser() user: { userId: string },
@@ -58,34 +63,41 @@ export class ChoresController {
   }
 
   @Delete(":id")
-  deleteChore(
+  async deleteChore(
     @Param("id") id: string,
     @CurrentUser() user: { userId: string },
   ) {
     return this.choresService.deleteChore(id, user.userId);
   }
 
-  // ==================== ASSIGNMENTS ====================
-
   @Post(":id/assign")
-  assignChore(@Param("id") id: string, @Body() dto: AssignChoreDto) {
-    return this.choresService.assignChore(id, dto);
+  async assignChore(
+    @Param("id") id: string,
+    @Body() dto: AssignChoreDto,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.choresService.assignChore(id, dto, user.userId);
   }
 
   @Delete(":id/assign/:userId")
-  removeAssignment(@Param("id") id: string, @Param("userId") userId: string) {
-    return this.choresService.removeAssignment(id, userId);
+  async removeAssignment(
+    @Param("id") id: string,
+    @Param("userId") userId: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.choresService.removeAssignment(id, userId, user.userId);
   }
 
   @Post(":id/rotate")
-  rotateChore(@Param("id") id: string) {
-    return this.choresService.rotateChore(id);
+  async rotateChore(
+    @Param("id") id: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.choresService.rotateChore(id, user.userId);
   }
 
-  // ==================== CHORE LOGS ====================
-
   @Post(":id/log")
-  logChore(
+  async logChore(
     @Param("id") id: string,
     @Body() dto: LogChoreDto,
     @CurrentUser() user: { userId: string },
@@ -94,29 +106,37 @@ export class ChoresController {
   }
 
   @Get(":id/logs")
-  getChoreLogs(@Param("id") id: string, @Query("limit") limit?: string) {
-    return this.choresService.getChoreLogs(id, limit ? parseInt(limit) : 50);
+  async getChoreLogs(
+    @Param("id") id: string,
+    @CurrentUser() user: { userId: string },
+    @Query("limit") limit?: string,
+  ) {
+    return this.choresService.getChoreLogs(
+      id,
+      user.userId,
+      limit ? Number.parseInt(limit) : 50,
+    );
   }
 
-  // ==================== STATS ====================
-
   @Get("stats/user/:userId")
-  getUserChoreStats(
+  async getUserChoreStats(
     @Param("userId") userId: string,
+    @CurrentUser() user: { userId: string },
     @Query("moduleId") moduleId?: string,
   ) {
-    return this.choresService.getUserChoreStats(userId, moduleId);
+    return this.choresService.getUserChoreStats(userId, user.userId, moduleId);
   }
 
   @Get("stats/module/:moduleId")
-  getModuleChoreStats(@Param("moduleId") moduleId: string) {
-    return this.choresService.getModuleChoreStats(moduleId);
+  async getModuleChoreStats(
+    @Param("moduleId") moduleId: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.choresService.getModuleChoreStats(moduleId, user.userId);
   }
 
-  // ==================== MODULE MESSAGES ====================
-
   @Post("messages")
-  createModuleMessage(
+  async createModuleMessage(
     @Body() dto: CreateModuleMessageDto,
     @CurrentUser() user: { userId: string },
   ) {
@@ -124,12 +144,15 @@ export class ChoresController {
   }
 
   @Get("messages/module/:moduleId")
-  getModuleMessages(@Param("moduleId") moduleId: string) {
-    return this.choresService.getModuleMessages(moduleId);
+  async getModuleMessages(
+    @Param("moduleId") moduleId: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.choresService.getModuleMessages(moduleId, user.userId);
   }
 
   @Post("messages/:id/reply")
-  replyToModuleMessage(
+  async replyToModuleMessage(
     @Param("id") id: string,
     @Body() dto: CreateModuleMessageReplyDto,
     @CurrentUser() user: { userId: string },
@@ -138,7 +161,7 @@ export class ChoresController {
   }
 
   @Patch("messages/:id/resolve")
-  resolveModuleMessage(
+  async resolveModuleMessage(
     @Param("id") id: string,
     @CurrentUser() user: { userId: string },
   ) {
@@ -146,7 +169,7 @@ export class ChoresController {
   }
 
   @Delete("messages/:id")
-  deleteModuleMessage(
+  async deleteModuleMessage(
     @Param("id") id: string,
     @CurrentUser() user: { userId: string },
   ) {

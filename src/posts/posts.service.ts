@@ -4,7 +4,9 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
+import { BlocksService } from "../blocks/blocks.service";
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   CreateCommentDto,
   CreatePostDto,
@@ -16,11 +18,20 @@ import {
 
 @Injectable()
 export class PostsService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly blocks: BlocksService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createPost(authorId: string, dto: CreatePostDto) {
-    // Validate location based on scope
-    await this.validateScope(dto);
+    this.validateScope(dto);
+    await this.membership.assertUserInLocation(authorId, {
+      campusId: dto.campusId,
+      dormId: dto.dormId,
+      floorId: dto.floorId,
+      moduleId: dto.moduleId,
+    });
 
     const post = await this.database.post.create({
       data: {
@@ -39,7 +50,6 @@ export class PostsService {
       include: this.getPostInclude(),
     });
 
-    // Award points for creating a post
     await this.awardPoints(authorId, "POST_CREATED", 10);
 
     return this.formatPost(post);
@@ -58,7 +68,13 @@ export class PostsService {
       where.type = query.type;
     }
 
-    // Filter by location
+    if (userId) {
+      const hiddenAuthorIds = await this.blocks.getHiddenAuthorIds(userId);
+      if (hiddenAuthorIds.length > 0) {
+        where.authorId = { notIn: hiddenAuthorIds };
+      }
+    }
+
     if (query.moduleId) {
       where.moduleId = query.moduleId;
     } else if (query.floorId) {
@@ -171,7 +187,6 @@ export class PostsService {
     return { success: true };
   }
 
-  // ==================== COMMENTS ====================
   async createComment(authorId: string, dto: CreateCommentDto) {
     const post = await this.database.post.findUnique({
       where: { id: dto.postId },
@@ -202,7 +217,6 @@ export class PostsService {
       },
     });
 
-    // Award points
     await this.awardPoints(authorId, "COMMENT_ADDED", 5);
 
     return comment;
@@ -226,7 +240,6 @@ export class PostsService {
     return { success: true };
   }
 
-  // ==================== REACTIONS ====================
   async toggleReaction(userId: string, dto: CreateReactionDto) {
     if (!dto.postId && !dto.commentId) {
       throw new ForbiddenException("Must specify postId or commentId");
@@ -260,7 +273,6 @@ export class PostsService {
     return { action: "added", emoji: dto.emoji };
   }
 
-  // ==================== HELPERS ====================
   private getPostInclude() {
     return {
       author: {
@@ -292,7 +304,6 @@ export class PostsService {
       [key: string]: unknown;
     };
 
-    // Hide author info for anonymous posts
     if (typedPost.isAnonymous && typedPost.author) {
       typedPost.author = {
         id: "anonymous",
@@ -303,20 +314,18 @@ export class PostsService {
       };
     }
 
-    // Group reactions by emoji but keep individual reactions for user checking
     if (typedPost.reactions) {
       const reactionCounts: Record<string, number> = {};
       for (const r of typedPost.reactions) {
         reactionCounts[r.emoji] = (reactionCounts[r.emoji] || 0) + 1;
       }
       (typedPost as Record<string, unknown>).reactionSummary = reactionCounts;
-      // Keep reactions array with userId for frontend to check if user has reacted
     }
 
     return post;
   }
 
-  private async validateScope(dto: CreatePostDto) {
+  private validateScope(dto: CreatePostDto) {
     switch (dto.scope) {
       case PostScope.CAMPUS: {
         if (!dto.campusId) {

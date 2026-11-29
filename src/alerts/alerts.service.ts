@@ -1,4 +1,5 @@
 import {
+  Prisma,
   AlertStatus as PrismaAlertStatus,
   AlertType as PrismaAlertType,
 } from "@prisma/client";
@@ -40,12 +41,15 @@ export class AlertsService {
 
   async getAlerts(query: AlertQueryDto) {
     const limit = Number(query.limit) || 20;
-    const where: any = {};
+    const where: Prisma.LocalAlertWhereInput = {};
 
-    if (query.type) where.type = query.type;
-    if (query.status) where.status = query.status;
+    if (query.type) {
+      where.type = query.type as PrismaAlertType;
+    }
+    if (query.status) {
+      where.status = query.status as PrismaAlertStatus;
+    }
 
-    // Only show non-expired alerts unless explicitly requested
     if (!query.includeExpired) {
       where.OR = [{ expiresAt: null }, { expiresAt: { gt: new Date() } }];
     }
@@ -61,7 +65,6 @@ export class AlertsService {
       include: this.getAlertInclude(),
     });
 
-    // Add verification stats
     const alertsWithStats = alerts.map((alert) => {
       const validCount = alert.verifications.filter((v) => v.isValid).length;
       const invalidCount = alert.verifications.filter((v) => !v.isValid).length;
@@ -84,7 +87,9 @@ export class AlertsService {
       where: { id: alertId },
       include: this.getAlertInclude(),
     });
-    if (!alert) throw new NotFoundException("Alert not found");
+    if (!alert) {
+      throw new NotFoundException("Alert not found");
+    }
 
     const validCount = alert.verifications.filter((v) => v.isValid).length;
     const invalidCount = alert.verifications.filter((v) => !v.isValid).length;
@@ -118,19 +123,38 @@ export class AlertsService {
     const alert = await this.database.localAlert.findUnique({
       where: { id: alertId },
     });
-    if (!alert) throw new NotFoundException("Alert not found");
-    if (alert.authorId !== userId)
+    if (!alert) {
+      throw new NotFoundException("Alert not found");
+    }
+    if (alert.authorId !== userId) {
       throw new BadRequestException("You can only update your own alerts");
+    }
 
-    const data: any = {};
-    if (dto.title) data.title = dto.title;
-    if (dto.description !== undefined) data.description = dto.description;
-    if (dto.type) data.type = dto.type as PrismaAlertType;
-    if (dto.location) data.location = dto.location;
-    if (dto.latitude !== undefined) data.latitude = dto.latitude;
-    if (dto.longitude !== undefined) data.longitude = dto.longitude;
-    if (dto.expiresAt) data.expiresAt = new Date(dto.expiresAt);
-    if (dto.status) data.status = dto.status as PrismaAlertStatus;
+    const data: Prisma.LocalAlertUncheckedUpdateInput = {};
+    if (dto.title) {
+      data.title = dto.title;
+    }
+    if (dto.description !== undefined) {
+      data.description = dto.description;
+    }
+    if (dto.type) {
+      data.type = dto.type as PrismaAlertType;
+    }
+    if (dto.location) {
+      data.location = dto.location;
+    }
+    if (dto.latitude !== undefined) {
+      data.latitude = dto.latitude;
+    }
+    if (dto.longitude !== undefined) {
+      data.longitude = dto.longitude;
+    }
+    if (dto.expiresAt) {
+      data.expiresAt = new Date(dto.expiresAt);
+    }
+    if (dto.status) {
+      data.status = dto.status as PrismaAlertStatus;
+    }
 
     return this.database.localAlert.update({
       where: { id: alertId },
@@ -143,9 +167,12 @@ export class AlertsService {
     const alert = await this.database.localAlert.findUnique({
       where: { id: alertId },
     });
-    if (!alert) throw new NotFoundException("Alert not found");
-    if (alert.authorId !== userId)
+    if (!alert) {
+      throw new NotFoundException("Alert not found");
+    }
+    if (alert.authorId !== userId) {
       throw new BadRequestException("You can only delete your own alerts");
+    }
     await this.database.localAlert.delete({ where: { id: alertId } });
     return { success: true };
   }
@@ -154,26 +181,26 @@ export class AlertsService {
     const alert = await this.database.localAlert.findUnique({
       where: { id: alertId },
     });
-    if (!alert) throw new NotFoundException("Alert not found");
-    if (alert.authorId === userId)
+    if (!alert) {
+      throw new NotFoundException("Alert not found");
+    }
+    if (alert.authorId === userId) {
       throw new BadRequestException("You cannot verify your own alert");
+    }
 
     const existing = await this.database.alertVerification.findUnique({
       where: { alertId_userId: { alertId, userId } },
     });
 
-    if (existing) {
-      await this.database.alertVerification.update({
-        where: { id: existing.id },
-        data: { isValid: dto.isValid },
-      });
-    } else {
-      await this.database.alertVerification.create({
-        data: { alertId, userId, isValid: dto.isValid },
-      });
-    }
+    await (existing
+      ? this.database.alertVerification.update({
+          where: { id: existing.id },
+          data: { isValid: dto.isValid },
+        })
+      : this.database.alertVerification.create({
+          data: { alertId, userId, isValid: dto.isValid },
+        }));
 
-    // Update alert status based on verifications
     await this.updateAlertStatusFromVerifications(alertId);
 
     return this.getAlertById(alertId);
@@ -190,7 +217,9 @@ export class AlertsService {
     const verification = await this.database.alertVerification.findUnique({
       where: { alertId_userId: { alertId, userId } },
     });
-    if (!verification) throw new NotFoundException("Verification not found");
+    if (!verification) {
+      throw new NotFoundException("Verification not found");
+    }
     await this.database.alertVerification.delete({
       where: { id: verification.id },
     });
@@ -198,11 +227,7 @@ export class AlertsService {
     return { success: true };
   }
 
-  async getNearbyAlerts(
-    latitude: number,
-    longitude: number,
-    radiusKm: number = 5,
-  ) {
+  async getNearbyAlerts(latitude: number, longitude: number, radiusKm = 5) {
     const alerts = await this.database.localAlert.findMany({
       where: {
         latitude: { not: null },
@@ -212,10 +237,11 @@ export class AlertsService {
       include: this.getAlertInclude(),
     });
 
-    // Filter by distance (Haversine formula)
     return alerts
       .filter((alert) => {
-        if (!alert.latitude || !alert.longitude) return false;
+        if (!alert.latitude || !alert.longitude) {
+          return false;
+        }
         const distance = this.calculateDistance(
           latitude,
           longitude,
@@ -241,9 +267,12 @@ export class AlertsService {
     const alert = await this.database.localAlert.findUnique({
       where: { id: alertId },
     });
-    if (!alert) throw new NotFoundException("Alert not found");
-    if (alert.authorId !== userId)
+    if (!alert) {
+      throw new NotFoundException("Alert not found");
+    }
+    if (alert.authorId !== userId) {
       throw new BadRequestException("Only the author can expire the alert");
+    }
 
     return this.database.localAlert.update({
       where: { id: alertId },
@@ -276,7 +305,6 @@ export class AlertsService {
     const validCount = verifications.filter((v) => v.isValid).length;
     const total = verifications.length;
 
-    // If 3+ verifications and 70%+ are valid, mark as VERIFIED
     let status: PrismaAlertStatus = PrismaAlertStatus.UNVERIFIED;
     if (total >= 3 && validCount / total >= 0.7) {
       status = PrismaAlertStatus.VERIFIED;

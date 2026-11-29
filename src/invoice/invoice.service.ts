@@ -1,4 +1,4 @@
-import { InvoiceStatus } from "@prisma/client";
+import { InvoiceStatus, Prisma } from "@prisma/client";
 
 import {
   BadRequestException,
@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   CreateInvoiceDto,
   CreateInvoiceItemDto,
@@ -29,14 +30,14 @@ const userSelect = {
 
 @Injectable()
 export class InvoiceService {
-  constructor(private readonly db: DatabaseService) {}
-
-  // ==================== INVOICES ====================
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createInvoice(dto: CreateInvoiceDto, userId: string) {
     const { items, ...invoiceData } = dto;
 
-    // Calculate total amount
     const totalAmount = items.reduce(
       (sum, item) => sum + item.quantity * item.unitPrice,
       0,
@@ -72,12 +73,28 @@ export class InvoiceService {
     return invoice;
   }
 
-  async getInvoices(query: InvoiceQueryDto) {
-    const where: any = {};
+  async getInvoices(query: InvoiceQueryDto, userId?: string) {
+    const where: Prisma.InvoiceWhereInput = {};
 
-    if (query.moduleId) where.moduleId = query.moduleId;
-    if (query.fromUserId) where.createdById = query.fromUserId;
-    if (query.status) where.status = query.status;
+    if (query.moduleId) {
+      where.moduleId = query.moduleId;
+    }
+    if (query.fromUserId) {
+      where.createdById = query.fromUserId;
+    }
+    if (query.status) {
+      where.status = query.status;
+    }
+
+    if (!query.moduleId && userId && !(await this.membership.isAdmin(userId))) {
+      const userModuleId = await this.membership.getUserModuleId(userId);
+      if (!userModuleId) {
+        return [];
+      }
+      where.moduleId = userModuleId;
+    } else if (query.moduleId && userId) {
+      await this.membership.assertModuleMember(userId, query.moduleId);
+    }
 
     return this.db.invoice.findMany({
       where,
@@ -93,7 +110,7 @@ export class InvoiceService {
     });
   }
 
-  async getInvoiceById(id: string) {
+  async getInvoiceById(id: string, userId?: string) {
     const invoice = await this.db.invoice.findUnique({
       where: { id },
       include: {
@@ -113,7 +130,10 @@ export class InvoiceService {
       throw new NotFoundException("Invoice not found");
     }
 
-    // Calculate paid amount
+    if (userId) {
+      await this.membership.assertModuleMember(userId, invoice.moduleId);
+    }
+
     const paidAmount = invoice.payments.reduce((sum, p) => sum + p.amount, 0);
 
     return {
@@ -140,11 +160,19 @@ export class InvoiceService {
       throw new BadRequestException("Only draft invoices can be edited");
     }
 
-    const updateData: any = {};
-    if (dto.title !== undefined) updateData.title = dto.title;
-    if (dto.description !== undefined) updateData.description = dto.description;
-    if (dto.dueDate !== undefined) updateData.dueDate = dto.dueDate;
-    if (dto.status !== undefined) updateData.status = dto.status;
+    const updateData: Prisma.InvoiceUncheckedUpdateInput = {};
+    if (dto.title !== undefined) {
+      updateData.title = dto.title;
+    }
+    if (dto.description !== undefined) {
+      updateData.description = dto.description;
+    }
+    if (dto.dueDate !== undefined) {
+      updateData.dueDate = dto.dueDate;
+    }
+    if (dto.status !== undefined) {
+      updateData.status = dto.status;
+    }
 
     return this.db.invoice.update({
       where: { id },
@@ -234,8 +262,6 @@ export class InvoiceService {
     return { message: "Invoice deleted successfully" };
   }
 
-  // ==================== INVOICE ITEMS ====================
-
   async addInvoiceItem(
     invoiceId: string,
     dto: CreateInvoiceItemDto,
@@ -266,7 +292,6 @@ export class InvoiceService {
       },
     });
 
-    // Update invoice total
     await this.updateInvoiceTotal(invoiceId);
 
     return item;
@@ -306,7 +331,6 @@ export class InvoiceService {
       },
     });
 
-    // Update invoice total
     await this.updateInvoiceTotal(item.invoiceId);
 
     return updatedItem;
@@ -332,13 +356,10 @@ export class InvoiceService {
 
     await this.db.invoiceItem.delete({ where: { id: itemId } });
 
-    // Update invoice total
     await this.updateInvoiceTotal(item.invoiceId);
 
     return { message: "Invoice item deleted successfully" };
   }
-
-  // ==================== PAYMENTS ====================
 
   async recordPayment(dto: CreateInvoicePaymentDto, userId: string) {
     const invoice = await this.db.invoice.findUnique({
@@ -350,6 +371,8 @@ export class InvoiceService {
       throw new NotFoundException("Invoice not found");
     }
 
+    await this.membership.assertModuleMember(userId, invoice.moduleId);
+
     if (invoice.status === InvoiceStatus.CANCELLED) {
       throw new BadRequestException("Cannot pay a cancelled invoice");
     }
@@ -358,7 +381,6 @@ export class InvoiceService {
       throw new BadRequestException("Invoice is already paid");
     }
 
-    // Calculate remaining amount
     const paidAmount = invoice.payments.reduce((sum, p) => sum + p.amount, 0);
     const remainingAmount = invoice.totalAmount - paidAmount;
 
@@ -368,7 +390,6 @@ export class InvoiceService {
       );
     }
 
-    // Create payment
     const payment = await this.db.invoicePayment.create({
       data: {
         invoiceId: dto.invoiceId,
@@ -381,7 +402,6 @@ export class InvoiceService {
       },
     });
 
-    // Update invoice status
     const newPaidAmount = paidAmount + dto.amount;
     let newStatus: InvoiceStatus = invoice.status;
 
@@ -401,7 +421,17 @@ export class InvoiceService {
     return payment;
   }
 
-  async getPayments(invoiceId: string) {
+  async getPayments(invoiceId: string, userId?: string) {
+    if (userId) {
+      const invoice = await this.db.invoice.findUnique({
+        where: { id: invoiceId },
+      });
+      if (!invoice) {
+        throw new NotFoundException("Invoice not found");
+      }
+      await this.membership.assertModuleMember(userId, invoice.moduleId);
+    }
+
     return this.db.invoicePayment.findMany({
       where: { invoiceId },
       include: {
@@ -411,15 +441,12 @@ export class InvoiceService {
     });
   }
 
-  // ==================== GENERATE FROM EXPENSES ====================
-
   async generateFromExpenses(
     dto: GenerateInvoiceFromExpensesDto,
     userId: string,
   ) {
     const { moduleId, toUserId, startDate, endDate, dueDate } = dto;
 
-    // Get unpaid expense splits for this user from expenses paid by the current user
     const splits = await this.db.expenseSplit.findMany({
       where: {
         userId: toUserId,
@@ -446,14 +473,12 @@ export class InvoiceService {
       throw new BadRequestException("No unpaid expenses found for this user");
     }
 
-    // Create invoice items from expense splits
     const items: CreateInvoiceItemDto[] = splits.map((split) => ({
       description: `${split.expense.description} (${split.expense.date.toLocaleDateString()})`,
       quantity: 1,
       unitPrice: split.amount,
     }));
 
-    // Create the invoice
     const invoice = await this.createInvoice(
       {
         moduleId,
@@ -469,8 +494,6 @@ export class InvoiceService {
     return invoice;
   }
 
-  // ==================== HELPERS ====================
-
   private async updateInvoiceTotal(invoiceId: string) {
     const items = await this.db.invoiceItem.findMany({
       where: { invoiceId },
@@ -483,8 +506,6 @@ export class InvoiceService {
       data: { totalAmount },
     });
   }
-
-  // ==================== STATS ====================
 
   async getInvoiceStats(moduleId: string) {
     const invoices = await this.db.invoice.findMany({
@@ -533,7 +554,6 @@ export class InvoiceService {
   }
 
   async getUserInvoiceSummary(userId: string) {
-    // Invoices created by user
     const created = await this.db.invoice.findMany({
       where: { createdById: userId },
       include: { payments: true },
@@ -544,7 +564,6 @@ export class InvoiceService {
       .filter((inv) => inv.status === InvoiceStatus.PAID)
       .reduce((sum, inv) => sum + inv.totalAmount, 0);
 
-    // Payments made by user
     const paymentsMade = await this.db.invoicePayment.findMany({
       where: { userId },
     });

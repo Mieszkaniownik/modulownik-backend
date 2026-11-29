@@ -1,17 +1,20 @@
+import { Prisma } from "@prisma/client";
+
 import {
-  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   BalanceQueryDto,
   CreateBudgetDto,
   CreateExpenseDto,
   CreateSettlementDto,
   ExpenseQueryDto,
+  ExpenseType,
   MarkSettlementPaidDto,
   UpdateBudgetDto,
   UpdateExpenseDto,
@@ -25,13 +28,30 @@ const userSelect = {
   avatarUrl: true,
 };
 
+export interface UserSummary {
+  id: string;
+  firstName: string;
+  lastName: string;
+  nickname: string | null;
+  avatarUrl: string | null;
+}
+
 @Injectable()
 export class FinanceService {
-  constructor(private readonly db: DatabaseService) {}
-
-  // ==================== EXPENSES ====================
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createExpense(dto: CreateExpenseDto, userId: string) {
+    await this.membership.assertModuleMember(userId, dto.moduleId);
+
+    if (dto.splits && dto.splits.length > 0) {
+      for (const split of dto.splits) {
+        await this.membership.assertUserInModule(split.userId, dto.moduleId);
+      }
+    }
+
     const expense = await this.db.expense.create({
       data: {
         title: dto.description,
@@ -55,10 +75,8 @@ export class FinanceService {
       },
     });
 
-    // Create expense splits if shared and splits provided
-    if (dto.type === "SHARED" && dto.moduleId) {
+    if (dto.type === ExpenseType.SHARED && dto.moduleId) {
       if (dto.splits && dto.splits.length > 0) {
-        // Use custom splits
         await Promise.all(
           dto.splits.map((split) =>
             this.db.expenseSplit.create({
@@ -71,7 +89,6 @@ export class FinanceService {
           ),
         );
       } else if (dto.splitEvenly) {
-        // Split evenly among module members
         const moduleMembers = await this.db.user.findMany({
           where: {
             room: {
@@ -84,17 +101,15 @@ export class FinanceService {
         if (moduleMembers.length > 0) {
           const splitAmount = dto.amount / moduleMembers.length;
           await Promise.all(
-            moduleMembers
-              .filter((m) => m.id !== userId) // Don't split to payer
-              .map((member) =>
-                this.db.expenseSplit.create({
-                  data: {
-                    expenseId: expense.id,
-                    userId: member.id,
-                    amount: splitAmount,
-                  },
-                }),
-              ),
+            moduleMembers.map((member) =>
+              this.db.expenseSplit.create({
+                data: {
+                  expenseId: expense.id,
+                  userId: member.id,
+                  amount: splitAmount,
+                },
+              }),
+            ),
           );
         }
       }
@@ -103,18 +118,48 @@ export class FinanceService {
     return this.getExpenseById(expense.id);
   }
 
-  async getExpenses(query: ExpenseQueryDto) {
-    const where: any = {};
+  async getExpenses(query: ExpenseQueryDto, userId?: string) {
+    const where: Prisma.ExpenseWhereInput = {};
 
-    if (query.moduleId) where.moduleId = query.moduleId;
-    if (query.paidById) where.paidById = query.paidById;
-    if (query.category) where.category = query.category;
-    if (query.type) where.type = query.type;
+    if (userId) {
+      const isAdmin = await this.membership.isAdmin(userId);
+      if (isAdmin) {
+        if (query.moduleId) {
+          where.moduleId = query.moduleId;
+        }
+      } else {
+        if (query.moduleId) {
+          await this.membership.assertModuleMember(userId, query.moduleId);
+        }
+        const moduleId =
+          query.moduleId ?? (await this.membership.getUserModuleId(userId));
+        if (!moduleId) {
+          return [];
+        }
+        where.moduleId = moduleId;
+        where.OR = [{ type: "SHARED" }, { type: "PERSONAL", paidById: userId }];
+      }
+    }
+
+    if (query.paidById) {
+      where.paidById = query.paidById;
+    }
+    if (query.category) {
+      where.category = query.category;
+    }
+    if (query.type) {
+      where.type = query.type;
+    }
 
     if (query.startDate || query.endDate) {
-      where.date = {};
-      if (query.startDate) where.date.gte = query.startDate;
-      if (query.endDate) where.date.lte = query.endDate;
+      const dateFilter: Prisma.DateTimeFilter = {};
+      if (query.startDate) {
+        dateFilter.gte = query.startDate;
+      }
+      if (query.endDate) {
+        dateFilter.lte = query.endDate;
+      }
+      where.date = dateFilter;
     }
 
     return this.db.expense.findMany({
@@ -132,7 +177,7 @@ export class FinanceService {
     });
   }
 
-  async getExpenseById(id: string) {
+  async getExpenseById(id: string, userId?: string) {
     const expense = await this.db.expense.findUnique({
       where: { id },
       include: {
@@ -150,6 +195,17 @@ export class FinanceService {
       throw new NotFoundException("Expense not found");
     }
 
+    if (userId) {
+      if (expense.moduleId) {
+        await this.membership.assertModuleMember(userId, expense.moduleId);
+      } else if (
+        expense.paidById !== userId &&
+        !(await this.membership.isAdmin(userId))
+      ) {
+        throw new ForbiddenException("You do not have access to this expense");
+      }
+    }
+
     return expense;
   }
 
@@ -164,16 +220,26 @@ export class FinanceService {
       throw new ForbiddenException("Only the payer can edit this expense");
     }
 
-    const updateData: any = {};
-    if (dto.amount !== undefined) updateData.amount = dto.amount;
+    const updateData: Prisma.ExpenseUncheckedUpdateInput = {};
+    if (dto.amount !== undefined) {
+      updateData.amount = dto.amount;
+    }
     if (dto.description !== undefined) {
       updateData.description = dto.description;
       updateData.title = dto.description;
     }
-    if (dto.category !== undefined) updateData.category = dto.category;
-    if (dto.type !== undefined) updateData.type = dto.type;
-    if (dto.date !== undefined) updateData.date = dto.date;
-    if (dto.receiptUrl !== undefined) updateData.receipt = dto.receiptUrl;
+    if (dto.category !== undefined) {
+      updateData.category = dto.category;
+    }
+    if (dto.type !== undefined) {
+      updateData.type = dto.type;
+    }
+    if (dto.date !== undefined) {
+      updateData.date = dto.date;
+    }
+    if (dto.receiptUrl !== undefined) {
+      updateData.receipt = dto.receiptUrl;
+    }
 
     return this.db.expense.update({
       where: { id },
@@ -205,8 +271,6 @@ export class FinanceService {
     return { message: "Expense deleted successfully" };
   }
 
-  // ==================== EXPENSE SPLITS ====================
-
   async markSplitPaid(id: string, userId: string) {
     const split = await this.db.expenseSplit.findUnique({
       where: { id },
@@ -229,9 +293,7 @@ export class FinanceService {
     });
   }
 
-  // ==================== BUDGETS ====================
-
-  async createBudget(dto: CreateBudgetDto, userId: string) {
+  createBudget(dto: CreateBudgetDto, userId: string) {
     return this.db.budget.create({
       data: {
         name: `${dto.category} Budget`,
@@ -244,7 +306,6 @@ export class FinanceService {
   }
 
   async getBudgets(moduleId: string, month?: number, year?: number) {
-    // Get all users in the module
     const moduleUsers = await this.db.user.findMany({
       where: {
         room: {
@@ -265,7 +326,6 @@ export class FinanceService {
       },
     });
 
-    // Calculate spending for each budget category
     const now = new Date();
     const targetMonth = month ?? now.getMonth() + 1;
     const targetYear = year ?? now.getFullYear();
@@ -300,11 +360,15 @@ export class FinanceService {
     return budgetsWithSpending;
   }
 
-  async updateBudget(id: string, dto: UpdateBudgetDto) {
+  async updateBudget(id: string, dto: UpdateBudgetDto, userId: string) {
     const budget = await this.db.budget.findUnique({ where: { id } });
 
     if (!budget) {
       throw new NotFoundException("Budget not found");
+    }
+
+    if (budget.userId !== userId && !(await this.membership.isAdmin(userId))) {
+      throw new ForbiddenException("You can only update your own budgets");
     }
 
     return this.db.budget.update({
@@ -315,20 +379,22 @@ export class FinanceService {
     });
   }
 
-  async deleteBudget(id: string) {
+  async deleteBudget(id: string, userId: string) {
     const budget = await this.db.budget.findUnique({ where: { id } });
 
     if (!budget) {
       throw new NotFoundException("Budget not found");
     }
 
+    if (budget.userId !== userId && !(await this.membership.isAdmin(userId))) {
+      throw new ForbiddenException("You can only delete your own budgets");
+    }
+
     await this.db.budget.delete({ where: { id } });
     return { message: "Budget deleted successfully" };
   }
 
-  // ==================== SETTLEMENTS ====================
-
-  async createSettlement(dto: CreateSettlementDto, userId: string) {
+  createSettlement(dto: CreateSettlementDto, _userId: string) {
     return this.db.settlement.create({
       data: {
         fromUserId: dto.fromUserId,
@@ -344,8 +410,8 @@ export class FinanceService {
     });
   }
 
-  async getSettlements(moduleId: string, isSettled?: boolean) {
-    const where: any = { moduleId };
+  getSettlements(moduleId: string, isSettled?: boolean) {
+    const where: Prisma.SettlementWhereInput = { moduleId };
     if (isSettled !== undefined) {
       where.isSettled = isSettled;
     }
@@ -363,7 +429,7 @@ export class FinanceService {
   async markSettlementPaid(
     id: string,
     dto: MarkSettlementPaidDto,
-    userId: string,
+    _userId: string,
   ) {
     const settlement = await this.db.settlement.findUnique({ where: { id } });
 
@@ -384,12 +450,9 @@ export class FinanceService {
     });
   }
 
-  // ==================== BALANCES ====================
-
   async calculateBalances(query: BalanceQueryDto) {
     const { moduleId, startDate, endDate } = query;
 
-    // Get all shared expenses in the module
     const expenses = await this.db.expense.findMany({
       where: {
         moduleId,
@@ -409,11 +472,12 @@ export class FinanceService {
       },
     });
 
-    // Calculate balances
-    const balances: Record<string, { user: any; paid: number; owes: number }> =
-      {};
+    const balances: Record<
+      string,
+      { user: UserSummary; paid: number; owes: number }
+    > = {};
 
-    expenses.forEach((expense) => {
+    for (const expense of expenses) {
       const payerId = expense.paidById;
 
       if (!balances[payerId]) {
@@ -421,17 +485,16 @@ export class FinanceService {
       }
       balances[payerId].paid += expense.amount;
 
-      expense.splits.forEach((split) => {
+      for (const split of expense.splits) {
         if (!balances[split.userId]) {
           balances[split.userId] = { user: split.user, paid: 0, owes: 0 };
         }
         if (!split.isPaid) {
           balances[split.userId].owes += split.amount;
         }
-      });
-    });
+      }
+    }
 
-    // Calculate net balance for each user
     const userBalances = Object.values(balances).map((b) => ({
       ...b,
       netBalance: b.paid - b.owes,
@@ -448,7 +511,6 @@ export class FinanceService {
     const balanceData = await this.calculateBalances({ moduleId });
     const balances = balanceData.balances;
 
-    // Simple debt simplification algorithm
     const debtors = balances
       .filter((b) => b.netBalance < 0)
       .sort((a, b) => a.netBalance - b.netBalance);
@@ -456,18 +518,18 @@ export class FinanceService {
       .filter((b) => b.netBalance > 0)
       .sort((a, b) => b.netBalance - a.netBalance);
 
-    const settlements: Array<{
-      from: any;
-      to: any;
+    const settlements: {
+      from: UserSummary;
+      to: UserSummary;
       amount: number;
-    }> = [];
+    }[] = [];
 
-    let i = 0;
-    let j = 0;
+    let index = 0;
+    let index_ = 0;
 
-    while (i < debtors.length && j < creditors.length) {
-      const debtor = debtors[i];
-      const creditor = creditors[j];
+    while (index < debtors.length && index_ < creditors.length) {
+      const debtor = debtors[index];
+      const creditor = creditors[index_];
       const debtAmount = Math.abs(debtor.netBalance);
       const creditAmount = creditor.netBalance;
 
@@ -484,14 +546,16 @@ export class FinanceService {
       debtor.netBalance += settlementAmount;
       creditor.netBalance -= settlementAmount;
 
-      if (Math.abs(debtor.netBalance) < 0.01) i++;
-      if (Math.abs(creditor.netBalance) < 0.01) j++;
+      if (Math.abs(debtor.netBalance) < 0.01) {
+        index++;
+      }
+      if (Math.abs(creditor.netBalance) < 0.01) {
+        index_++;
+      }
     }
 
     return settlements;
   }
-
-  // ==================== STATS ====================
 
   async getFinanceStats(moduleId: string, month?: number, year?: number) {
     const now = new Date();
@@ -521,31 +585,27 @@ export class FinanceService {
       .filter((e) => e.type === "PERSONAL")
       .reduce((sum, e) => sum + e.amount, 0);
 
-    // Group by category
-    const byCategory = expenses.reduce(
-      (acc, e) => {
-        if (!acc[e.category]) {
-          acc[e.category] = { category: e.category, amount: 0, count: 0 };
-        }
-        acc[e.category].amount += e.amount;
-        acc[e.category].count += 1;
-        return acc;
-      },
-      {} as Record<string, { category: string; amount: number; count: number }>,
-    );
+    const byCategory = expenses.reduce<
+      Record<string, { category: string; amount: number; count: number }>
+    >((accumulator, e) => {
+      if (!accumulator[e.category]) {
+        accumulator[e.category] = { category: e.category, amount: 0, count: 0 };
+      }
+      accumulator[e.category].amount += e.amount;
+      accumulator[e.category].count += 1;
+      return accumulator;
+    }, {});
 
-    // Group by user
-    const byUser = expenses.reduce(
-      (acc, e) => {
-        if (!acc[e.paidById]) {
-          acc[e.paidById] = { user: e.paidBy, amount: 0, count: 0 };
-        }
-        acc[e.paidById].amount += e.amount;
-        acc[e.paidById].count += 1;
-        return acc;
-      },
-      {} as Record<string, { user: any; amount: number; count: number }>,
-    );
+    const byUser = expenses.reduce<
+      Record<string, { user: UserSummary; amount: number; count: number }>
+    >((accumulator, e) => {
+      if (!accumulator[e.paidById]) {
+        accumulator[e.paidById] = { user: e.paidBy, amount: 0, count: 0 };
+      }
+      accumulator[e.paidById].amount += e.amount;
+      accumulator[e.paidById].count += 1;
+      return accumulator;
+    }, {});
 
     return {
       totalExpenses,

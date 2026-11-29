@@ -12,6 +12,7 @@ import {
 
 import { AuthGuard } from "../auth/auth.guard";
 import { CurrentUser } from "../auth/decorators";
+import { ModuleMembershipGuard } from "../membership/module-membership.guard";
 import {
   CreateInvoiceDto,
   CreateInvoiceItemDto,
@@ -24,14 +25,12 @@ import {
 import { InvoiceService } from "./invoice.service";
 
 @Controller("invoices")
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, ModuleMembershipGuard)
 export class InvoiceController {
   constructor(private readonly invoiceService: InvoiceService) {}
 
-  // ==================== INVOICES ====================
-
   @Post()
-  createInvoice(
+  async createInvoice(
     @Body() dto: CreateInvoiceDto,
     @CurrentUser() user: { userId: string },
   ) {
@@ -39,17 +38,23 @@ export class InvoiceController {
   }
 
   @Get()
-  getInvoices(@Query() query: InvoiceQueryDto) {
-    return this.invoiceService.getInvoices(query);
+  async getInvoices(
+    @Query() query: InvoiceQueryDto,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.invoiceService.getInvoices(query, user.userId);
   }
 
   @Get(":id")
-  getInvoiceById(@Param("id") id: string) {
-    return this.invoiceService.getInvoiceById(id);
+  async getInvoiceById(
+    @Param("id") id: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.invoiceService.getInvoiceById(id, user.userId);
   }
 
   @Patch(":id")
-  updateInvoice(
+  async updateInvoice(
     @Param("id") id: string,
     @Body() dto: UpdateInvoiceDto,
     @CurrentUser() user: { userId: string },
@@ -58,7 +63,7 @@ export class InvoiceController {
   }
 
   @Post(":id/send")
-  sendInvoice(
+  async sendInvoice(
     @Param("id") id: string,
     @CurrentUser() user: { userId: string },
   ) {
@@ -66,7 +71,7 @@ export class InvoiceController {
   }
 
   @Post(":id/cancel")
-  cancelInvoice(
+  async cancelInvoice(
     @Param("id") id: string,
     @CurrentUser() user: { userId: string },
   ) {
@@ -74,17 +79,15 @@ export class InvoiceController {
   }
 
   @Delete(":id")
-  deleteInvoice(
+  async deleteInvoice(
     @Param("id") id: string,
     @CurrentUser() user: { userId: string },
   ) {
     return this.invoiceService.deleteInvoice(id, user.userId);
   }
 
-  // ==================== INVOICE ITEMS ====================
-
   @Post(":id/items")
-  addInvoiceItem(
+  async addInvoiceItem(
     @Param("id") invoiceId: string,
     @Body() dto: CreateInvoiceItemDto,
     @CurrentUser() user: { userId: string },
@@ -93,7 +96,7 @@ export class InvoiceController {
   }
 
   @Patch("items/:itemId")
-  updateInvoiceItem(
+  async updateInvoiceItem(
     @Param("itemId") itemId: string,
     @Body() dto: UpdateInvoiceItemDto,
     @CurrentUser() user: { userId: string },
@@ -102,17 +105,15 @@ export class InvoiceController {
   }
 
   @Delete("items/:itemId")
-  deleteInvoiceItem(
+  async deleteInvoiceItem(
     @Param("itemId") itemId: string,
     @CurrentUser() user: { userId: string },
   ) {
     return this.invoiceService.deleteInvoiceItem(itemId, user.userId);
   }
 
-  // ==================== PAYMENTS ====================
-
   @Post("payments")
-  recordPayment(
+  async recordPayment(
     @Body() dto: CreateInvoicePaymentDto,
     @CurrentUser() user: { userId: string },
   ) {
@@ -120,29 +121,28 @@ export class InvoiceController {
   }
 
   @Get(":id/payments")
-  getPayments(@Param("id") invoiceId: string) {
-    return this.invoiceService.getPayments(invoiceId);
+  getPayments(
+    @Param("id") invoiceId: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.invoiceService.getPayments(invoiceId, user.userId);
   }
 
-  // ==================== GENERATE FROM EXPENSES ====================
-
   @Post("generate-from-expenses")
-  generateFromExpenses(
+  async generateFromExpenses(
     @Body() dto: GenerateInvoiceFromExpensesDto,
     @CurrentUser() user: { userId: string },
   ) {
     return this.invoiceService.generateFromExpenses(dto, user.userId);
   }
 
-  // ==================== STATS ====================
-
   @Get("stats/:moduleId")
-  getInvoiceStats(@Param("moduleId") moduleId: string) {
+  async getInvoiceStats(@Param("moduleId") moduleId: string) {
     return this.invoiceService.getInvoiceStats(moduleId);
   }
 
   @Get("summary/user")
-  getUserInvoiceSummary(@CurrentUser() user: { userId: string }) {
+  async getUserInvoiceSummary(@CurrentUser() user: { userId: string }) {
     return this.invoiceService.getUserInvoiceSummary(user.userId);
   }
 }

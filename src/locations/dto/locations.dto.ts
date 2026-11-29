@@ -1,4 +1,10 @@
-import { IsNumber, IsOptional, IsString, MaxLength } from "class-validator";
+import {
+  IsNumber,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from "class-validator";
 
 export class CreateCampusDto {
   @IsString()
@@ -97,4 +103,11 @@ export class CreateRoomDto {
 export class AssignRoomDto {
   @IsString()
   roomId: string;
+}
+
+export class JoinRoomDto {
+  @IsString()
+  @MaxLength(32)
+  @Matches(/^[A-Za-z0-9 -]+$/)
+  inviteCode: string;
 }

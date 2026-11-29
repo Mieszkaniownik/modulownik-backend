@@ -1,4 +1,10 @@
 import {
+  PostScope,
+  Prisma,
+  BookingStatus as PrismaBookingStatus,
+} from "@prisma/client";
+
+import {
   BadRequestException,
   ForbiddenException,
   Injectable,
@@ -6,7 +12,9 @@ import {
 } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
+  BookingStatus,
   CreateBookingDto,
   CreateProviderDto,
   CreateServiceListingDto,
@@ -19,9 +27,10 @@ import {
 
 @Injectable()
 export class ServicesService {
-  constructor(private database: DatabaseService) {}
-
-  // ==================== PROVIDER METHODS ====================
+  constructor(
+    private database: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createProvider(userId: string, dto: CreateProviderDto) {
     const existing = await this.database.serviceProvider.findUnique({
@@ -144,8 +153,6 @@ export class ServicesService {
     });
   }
 
-  // ==================== SERVICE LISTING METHODS ====================
-
   async createServiceListing(userId: string, dto: CreateServiceListingDto) {
     const provider = await this.database.serviceProvider.findUnique({
       where: { userId },
@@ -155,6 +162,11 @@ export class ServicesService {
       throw new BadRequestException("You must create a provider profile first");
     }
 
+    await this.membership.assertUserInLocation(userId, {
+      campusId: dto.campusId,
+      dormId: dto.dormId,
+    });
+
     return this.database.serviceListing.create({
       data: {
         title: dto.title,
@@ -163,7 +175,7 @@ export class ServicesService {
         price: dto.price,
         priceType: dto.priceType || "per_hour",
         imageUrls: dto.imageUrls || [],
-        scope: (dto.scope as any) || "CAMPUS",
+        scope: (dto.scope as PostScope | undefined) ?? PostScope.CAMPUS,
         campusId: dto.campusId,
         dormId: dto.dormId,
         providerId: provider.id,
@@ -188,7 +200,7 @@ export class ServicesService {
 
   async getServices(query: ServiceQueryDto) {
     const limit = Number(query.limit) || 20;
-    const where: any = { isActive: true };
+    const where: Prisma.ServiceListingWhereInput = { isActive: true };
 
     if (query.category) {
       where.category = query.category;
@@ -335,8 +347,6 @@ export class ServicesService {
     return { success: true };
   }
 
-  // ==================== BOOKING METHODS ====================
-
   async createBooking(clientId: string, dto: CreateBookingDto) {
     const service = await this.database.serviceListing.findUnique({
       where: { id: dto.serviceId },
@@ -420,7 +430,6 @@ export class ServicesService {
       throw new NotFoundException("Booking not found");
     }
 
-    // Provider can confirm/complete, client can cancel
     const isProvider = booking.provider.userId === userId;
     const isClient = booking.clientId === userId;
 
@@ -428,11 +437,10 @@ export class ServicesService {
       throw new ForbiddenException("You are not part of this booking");
     }
 
-    // Validate status transitions
     if (
-      dto.status === "CANCELLED" &&
+      dto.status === BookingStatus.CANCELLED &&
       !isClient &&
-      booking.status !== "PENDING"
+      booking.status !== PrismaBookingStatus.PENDING
     ) {
       throw new BadRequestException(
         "Only the client can cancel or provider during pending",
@@ -460,8 +468,6 @@ export class ServicesService {
 
     return updated;
   }
-
-  // ==================== REVIEW METHODS ====================
 
   async createReview(userId: string, dto: CreateServiceReviewDto) {
     const booking = await this.database.serviceBooking.findUnique({
@@ -495,13 +501,13 @@ export class ServicesService {
       },
     });
 
-    // Update provider rating
     const reviews = await this.database.serviceReview.findMany({
       where: { providerId: booking.providerId },
     });
 
     const avgRating =
-      reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length;
+      reviews.reduce((accumulator, r) => accumulator + r.rating, 0) /
+      reviews.length;
 
     await this.database.serviceProvider.update({
       where: { id: booking.providerId },

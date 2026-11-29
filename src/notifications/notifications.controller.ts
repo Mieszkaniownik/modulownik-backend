@@ -30,7 +30,7 @@ export class NotificationsController {
   ) {
     return this.notificationsService.getNotifications(
       user.userId,
-      limit ? parseInt(limit, 10) : 20,
+      limit ? Number.parseInt(limit, 10) : 20,
       cursor,
     );
   }

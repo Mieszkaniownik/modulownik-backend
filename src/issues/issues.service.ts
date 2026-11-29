@@ -1,24 +1,36 @@
+import { Prisma } from "@prisma/client";
+
 import {
-  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   CreateIssueCommentDto,
   CreateIssueDto,
   IssueQueryDto,
+  IssueStatus,
   UpdateIssueDto,
   UpdateIssueStatusDto,
 } from "./dto";
 
 @Injectable()
 export class IssuesService {
-  constructor(private database: DatabaseService) {}
+  constructor(
+    private database: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createIssue(userId: string, dto: CreateIssueDto) {
+    await this.membership.assertUserInLocation(userId, {
+      campusId: dto.campusId,
+      dormId: dto.dormId,
+      floorId: dto.floorId,
+    });
+
     return this.database.issue.create({
       data: {
         title: dto.title,
@@ -39,7 +51,7 @@ export class IssuesService {
 
   async getIssues(query: IssueQueryDto) {
     const limit = Number(query.limit) || 20;
-    const where: any = {};
+    const where: Prisma.IssueWhereInput = {};
 
     if (query.status) {
       where.status = query.status;
@@ -76,7 +88,9 @@ export class IssuesService {
       where.createdAt = { lt: new Date(query.cursor) };
     }
 
-    const orderBy: any =
+    const orderBy:
+      | Prisma.IssueOrderByWithRelationInput
+      | Prisma.IssueOrderByWithRelationInput[] =
       query.sortBy === "upvotes"
         ? { upvotes: "desc" }
         : query.sortBy === "priority"
@@ -168,7 +182,6 @@ export class IssuesService {
       throw new NotFoundException("Issue not found");
     }
 
-    // Check if user is admin or author
     const user = await this.database.user.findUnique({
       where: { id: userId },
     });
@@ -179,8 +192,8 @@ export class IssuesService {
       );
     }
 
-    const data: any = { status: dto.status };
-    if (dto.status === "RESOLVED") {
+    const data: Prisma.IssueUncheckedUpdateInput = { status: dto.status };
+    if (dto.status === IssueStatus.RESOLVED) {
       data.resolvedAt = new Date();
     }
 
@@ -200,7 +213,6 @@ export class IssuesService {
       throw new NotFoundException("Issue not found");
     }
 
-    // Check if already voted
     const existingVote = await this.database.issueVote.findUnique({
       where: {
         issueId_userId: { issueId, userId },
@@ -208,7 +220,6 @@ export class IssuesService {
     });
 
     if (existingVote) {
-      // Remove vote
       await this.database.issueVote.delete({
         where: { id: existingVote.id },
       });
@@ -221,7 +232,6 @@ export class IssuesService {
       return { voted: false, upvotes: issue.upvotes - 1 };
     }
 
-    // Add vote
     await this.database.issueVote.create({
       data: { issueId, userId },
     });
@@ -240,7 +250,7 @@ export class IssuesService {
         issueId_userId: { issueId, userId },
       },
     });
-    return { voted: !!vote };
+    return { voted: Boolean(vote) };
   }
 
   async addComment(
@@ -307,10 +317,16 @@ export class IssuesService {
   }
 
   async getIssueStats(campusId?: string, dormId?: string, floorId?: string) {
-    const where: any = {};
-    if (campusId) where.campusId = campusId;
-    if (dormId) where.dormId = dormId;
-    if (floorId) where.floorId = floorId;
+    const where: Prisma.IssueWhereInput = {};
+    if (campusId) {
+      where.campusId = campusId;
+    }
+    if (dormId) {
+      where.dormId = dormId;
+    }
+    if (floorId) {
+      where.floorId = floorId;
+    }
 
     const [open, inProgress, resolved, total] = await Promise.all([
       this.database.issue.count({ where: { ...where, status: "OPEN" } }),

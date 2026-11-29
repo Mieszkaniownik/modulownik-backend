@@ -4,18 +4,20 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
+import { BlocksService } from "../blocks/blocks.service";
 import { DatabaseService } from "../database/database.service";
 import { CreateChatDto, SendMessageDto } from "./dto";
 
 @Injectable()
 export class ChatService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly blocks: BlocksService,
+  ) {}
 
   async createChat(userId: string, dto: CreateChatDto) {
-    // Ensure creator is included in participants
     const participantIds = [...new Set([userId, ...dto.participantIds])];
 
-    // For direct chats (2 people), check if chat already exists
     if (!dto.isGroup && participantIds.length === 2) {
       const existingChat = await this.database.chat.findFirst({
         where: {
@@ -136,7 +138,6 @@ export class ChatService {
       throw new NotFoundException("Chat not found");
     }
 
-    // Check if user is a participant
     const isParticipant = chat.participants.some((p) => p.userId === userId);
     if (!isParticipant) {
       throw new ForbiddenException("You are not a participant of this chat");
@@ -151,7 +152,6 @@ export class ChatService {
     cursor?: string,
     limit = 50,
   ) {
-    // Verify user is participant
     await this.getChatById(chatId, userId);
 
     const where: Record<string, unknown> = { chatId };
@@ -184,8 +184,20 @@ export class ChatService {
   }
 
   async sendMessage(senderId: string, dto: SendMessageDto) {
-    // Verify sender is participant
-    await this.getChatById(dto.chatId, senderId);
+    const chat = await this.getChatById(dto.chatId, senderId);
+
+    if (!chat.isGroup) {
+      const otherParticipantIds = chat.participants
+        .map((participant) => participant.userId)
+        .filter((id) => id !== senderId);
+      for (const otherId of otherParticipantIds) {
+        if (await this.blocks.hasBlockBetween(senderId, otherId)) {
+          throw new ForbiddenException(
+            "You cannot send messages in this conversation",
+          );
+        }
+      }
+    }
 
     const message = await this.database.message.create({
       data: {
@@ -207,7 +219,6 @@ export class ChatService {
       },
     });
 
-    // Update chat's updatedAt
     await this.database.chat.update({
       where: { id: dto.chatId },
       data: { updatedAt: new Date() },
@@ -219,13 +230,11 @@ export class ChatService {
   async markAsRead(chatId: string, userId: string) {
     await this.getChatById(chatId, userId);
 
-    // Update participant's lastReadAt
     await this.database.chatParticipant.updateMany({
       where: { chatId, userId },
       data: { lastReadAt: new Date() },
     });
 
-    // Mark messages as read
     await this.database.message.updateMany({
       where: { chatId, senderId: { not: userId }, isRead: false },
       data: { isRead: true },

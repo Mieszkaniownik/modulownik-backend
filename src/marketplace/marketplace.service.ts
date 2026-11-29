@@ -5,6 +5,7 @@ import {
 } from "@nestjs/common";
 
 import { DatabaseService } from "../database/database.service";
+import { MembershipService } from "../membership/membership.service";
 import {
   CreateMarketItemDto,
   MarketQueryDto,
@@ -14,11 +15,18 @@ import {
 
 @Injectable()
 export class MarketplaceService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly membership: MembershipService,
+  ) {}
 
   async createItem(sellerId: string, dto: CreateMarketItemDto) {
-    // Validate scope
-    await this.validateScope(dto);
+    this.validateScope(dto);
+    await this.membership.assertUserInLocation(sellerId, {
+      campusId: dto.campusId,
+      dormId: dto.dormId,
+      floorId: dto.floorId,
+    });
 
     const item = await this.database.marketItem.create({
       data: {
@@ -38,7 +46,6 @@ export class MarketplaceService {
       include: this.getItemInclude(),
     });
 
-    // Award points for listing an item
     await this.awardPoints(sellerId, "ITEM_SOLD", 5);
 
     return item;
@@ -63,7 +70,6 @@ export class MarketplaceService {
       where.scope = query.scope;
     }
 
-    // Location filters
     if (query.floorId) {
       where.floorId = query.floorId;
     } else if (query.dormId) {
@@ -72,7 +78,6 @@ export class MarketplaceService {
       where.campusId = query.campusId;
     }
 
-    // Price range
     if (query.minPrice !== undefined || query.maxPrice !== undefined) {
       where.price = {};
       if (query.minPrice !== undefined) {
@@ -83,7 +88,6 @@ export class MarketplaceService {
       }
     }
 
-    // Search in title and description
     if (query.search) {
       where.OR = [
         { title: { contains: query.search, mode: "insensitive" } },
@@ -206,7 +210,6 @@ export class MarketplaceService {
       include: this.getItemInclude(),
     });
 
-    // Award extra points for completing a transaction
     const points = item.listingType === "GIVE_AWAY" ? 20 : 10;
     const action =
       item.listingType === "GIVE_AWAY" ? "ITEM_GIVEN" : "ITEM_SOLD";
@@ -223,7 +226,6 @@ export class MarketplaceService {
     });
   }
 
-  // ==================== HELPERS ====================
   private getItemInclude() {
     return {
       seller: {
@@ -241,7 +243,7 @@ export class MarketplaceService {
     };
   }
 
-  private async validateScope(dto: CreateMarketItemDto) {
+  private validateScope(dto: CreateMarketItemDto) {
     switch (dto.scope) {
       case MarketScope.CAMPUS: {
         if (!dto.campusId) {

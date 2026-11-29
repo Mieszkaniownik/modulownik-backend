@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
-import { JwtModule } from "@nestjs/jwt";
+import { JwtModule, JwtSignOptions } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
 
 import { UserModule } from "../user/user.module";
@@ -20,10 +20,19 @@ import { JwtStrategy } from "./strategies/jwt.strategy";
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        secret: configService.get<string>("JWT_SECRET") ?? "secret",
-        signOptions: { expiresIn: "7d" },
-      }),
+      useFactory: (configService: ConfigService) => {
+        const secret = configService.get<string>("JWT_SECRET");
+        if (!secret) {
+          throw new Error("JWT_SECRET is not configured");
+        }
+        return {
+          secret,
+          signOptions: {
+            expiresIn: (configService.get<string>("JWT_EXPIRES_IN") ??
+              "15m") as JwtSignOptions["expiresIn"],
+          },
+        };
+      },
     }),
   ],
   exports: [AuthService, AuthGuard, AdminGuard, JwtModule],
