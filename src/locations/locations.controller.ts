@@ -8,6 +8,7 @@ import {
   Post,
   UseGuards,
 } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 
 import { CurrentUser, Public } from "../auth/decorators";
 import { JwtAuthGuard } from "../auth/guards";
@@ -20,6 +21,7 @@ import {
   CreateFloorDto,
   CreateModuleDto,
   CreateRoomDto,
+  JoinRoomDto,
 } from "./dto";
 import { LocationsService } from "./locations.service";
 
@@ -139,12 +141,30 @@ export class LocationsController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Patch("my-room")
-  async assignMyRoom(
+  async joinMyRoom(
     @CurrentUser() user: { userId: string },
-    @Body() dto: AssignRoomDto,
+    @Body() dto: JoinRoomDto,
   ) {
-    return this.locationsService.selfAssignRoom(user.userId, dto.roomId);
+    return this.locationsService.joinRoomByInviteCode(
+      user.userId,
+      dto.inviteCode,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @RequireAdmin()
+  @Get("rooms/:id/invite-code")
+  async getRoomInviteCode(@Param("id") id: string) {
+    return this.locationsService.getRoomInviteCode(id);
+  }
+
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @RequireAdmin()
+  @Post("rooms/:id/invite-code/regenerate")
+  async regenerateRoomInviteCode(@Param("id") id: string) {
+    return this.locationsService.regenerateRoomInviteCode(id);
   }
 
   @UseGuards(JwtAuthGuard)
