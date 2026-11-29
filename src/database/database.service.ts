@@ -10,6 +10,7 @@ export class DatabaseService
   constructor() {
     super({
       datasourceUrl: process.env.DATABASE_URL,
+      omit: { room: { inviteCode: true } },
     });
   }
 

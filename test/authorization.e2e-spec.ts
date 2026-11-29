@@ -78,7 +78,11 @@ describe("Authorization (e2e)", () => {
         data: { name, floorId: floor.id },
       });
       const room = await prisma.room.create({
-        data: { number: `${name}R1`, moduleId: module_.id },
+        data: {
+          number: `${name}R1`,
+          moduleId: module_.id,
+          inviteCode: `T${name}`.slice(0, 8).toUpperCase().padEnd(8, "X"),
+        },
       });
       return { mod: module_, room };
     }

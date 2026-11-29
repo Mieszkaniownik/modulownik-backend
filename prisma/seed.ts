@@ -28,6 +28,8 @@ import {
 } from "@prisma/client";
 import { hash } from "bcrypt";
 
+import { generateInviteCode } from "../src/locations/locations.service";
+
 const prisma = new PrismaClient();
 
 async function main() {
@@ -225,6 +227,7 @@ async function main() {
         number: `30${i}`,
         capacity: i <= 5 ? 2 : 3,
         moduleId: moduleA.id,
+        inviteCode: generateInviteCode(),
       },
     });
     rooms.push(room);
@@ -236,6 +239,7 @@ async function main() {
         number: `3${i}`,
         capacity: 2,
         moduleId: moduleB.id,
+        inviteCode: generateInviteCode(),
       },
     });
     rooms.push(room);
@@ -2683,6 +2687,7 @@ async function main() {
         number: `3${i}`,
         capacity: 2,
         moduleId: moduleC_T19.id,
+        inviteCode: generateInviteCode(),
       },
     });
   }
