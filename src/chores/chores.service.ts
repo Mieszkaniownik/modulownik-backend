@@ -83,10 +83,20 @@ export class ChoresService {
     return this.getChoreById(chore.id);
   }
 
-  getChores(query: ChoreQueryDto) {
+  async getChores(query: ChoreQueryDto, userId: string) {
+    let moduleId = query.moduleId;
+    if (moduleId) {
+      await this.membership.assertModuleMember(userId, moduleId);
+    } else if (!(await this.membership.isAdmin(userId))) {
+      const own = await this.membership.getUserModuleId(userId);
+      if (!own) {
+        return [];
+      }
+      moduleId = own;
+    }
     return this.db.chore.findMany({
       where: {
-        moduleId: query.moduleId,
+        moduleId,
         isActive: query.isActive,
       },
       include: {
@@ -113,6 +123,12 @@ export class ChoresService {
       },
       orderBy: { createdAt: "desc" },
     });
+  }
+
+  async getChoreByIdForUser(id: string, userId: string) {
+    const chore = await this.getChoreById(id);
+    await this.membership.assertModuleMember(userId, chore.moduleId);
+    return chore;
   }
 
   async getChoreById(id: string) {
@@ -339,7 +355,12 @@ export class ChoresService {
     return log;
   }
 
-  getChoreLogs(choreId: string, limit = 50) {
+  async getChoreLogs(choreId: string, userId: string, limit = 50) {
+    const chore = await this.db.chore.findUnique({ where: { id: choreId } });
+    if (!chore) {
+      throw new NotFoundException("Chore not found");
+    }
+    await this.membership.assertModuleMember(userId, chore.moduleId);
     return this.db.choreLog.findMany({
       where: { choreId },
       include: {
@@ -348,11 +369,26 @@ export class ChoresService {
         },
       },
       orderBy: { scheduledAt: "desc" },
-      take: limit,
+      take: Math.min(Math.max(limit || 50, 1), 200),
     });
   }
 
-  async getUserChoreStats(userId: string, moduleId?: string) {
+  async getUserChoreStats(
+    userId: string,
+    actorId: string,
+    moduleId?: string,
+  ) {
+    if (userId !== actorId && !(await this.membership.isAdmin(actorId))) {
+      const target = await this.membership.getUserModuleId(userId);
+      if (!target) {
+        throw new ForbiddenException("You do not have access to this user");
+      }
+      await this.membership.assertModuleMember(actorId, target);
+    }
+    return this.computeUserChoreStats(userId, moduleId);
+  }
+
+  private async computeUserChoreStats(userId: string, moduleId?: string) {
     const where = moduleId ? { userId, chore: { moduleId } } : { userId };
 
     const [completed, total] = await Promise.all([
@@ -376,7 +412,8 @@ export class ChoresService {
     };
   }
 
-  async getModuleChoreStats(moduleId: string) {
+  async getModuleChoreStats(moduleId: string, actorId: string) {
+    await this.membership.assertModuleMember(actorId, moduleId);
     const users = await this.db.user.findMany({
       where: { room: { module: { id: moduleId } } },
       select: { id: true, firstName: true, lastName: true, nickname: true },
@@ -384,7 +421,7 @@ export class ChoresService {
 
     const stats = await Promise.all(
       users.map(async (user) => {
-        const userStats = await this.getUserChoreStats(user.id, moduleId);
+        const userStats = await this.computeUserChoreStats(user.id, moduleId);
         return { ...user, ...userStats };
       }),
     );
@@ -392,7 +429,8 @@ export class ChoresService {
     return stats;
   }
 
-  createModuleMessage(dto: CreateModuleMessageDto, userId: string) {
+  async createModuleMessage(dto: CreateModuleMessageDto, userId: string) {
+    await this.membership.assertModuleMember(userId, dto.moduleId);
     return this.db.moduleMessage.create({
       data: {
         content: dto.content,
@@ -429,7 +467,8 @@ export class ChoresService {
     });
   }
 
-  async getModuleMessages(moduleId: string) {
+  async getModuleMessages(moduleId: string, actorId: string) {
+    await this.membership.assertModuleMember(actorId, moduleId);
     const messages = await this.db.moduleMessage.findMany({
       where: { moduleId },
       include: {
@@ -477,6 +516,7 @@ export class ChoresService {
     if (!message) {
       throw new NotFoundException("Message not found");
     }
+    await this.membership.assertModuleMember(userId, message.moduleId);
 
     return this.db.moduleMessageReply.create({
       data: {
@@ -500,7 +540,7 @@ export class ChoresService {
     });
   }
 
-  async resolveModuleMessage(messageId: string, _userId: string) {
+  async resolveModuleMessage(messageId: string, userId: string) {
     const message = await this.db.moduleMessage.findUnique({
       where: { id: messageId },
     });
@@ -508,6 +548,7 @@ export class ChoresService {
     if (!message) {
       throw new NotFoundException("Message not found");
     }
+    await this.membership.assertModuleMember(userId, message.moduleId);
 
     return this.db.moduleMessage.update({
       where: { id: messageId },

@@ -38,13 +38,19 @@ export class ChoresController {
   }
 
   @Get()
-  async getChores(@Query() query: ChoreQueryDto) {
-    return this.choresService.getChores(query);
+  async getChores(
+    @Query() query: ChoreQueryDto,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.choresService.getChores(query, user.userId);
   }
 
   @Get(":id")
-  async getChoreById(@Param("id") id: string) {
-    return this.choresService.getChoreById(id);
+  async getChoreById(
+    @Param("id") id: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.choresService.getChoreByIdForUser(id, user.userId);
   }
 
   @Patch(":id")
@@ -100,9 +106,14 @@ export class ChoresController {
   }
 
   @Get(":id/logs")
-  async getChoreLogs(@Param("id") id: string, @Query("limit") limit?: string) {
+  async getChoreLogs(
+    @Param("id") id: string,
+    @CurrentUser() user: { userId: string },
+    @Query("limit") limit?: string,
+  ) {
     return this.choresService.getChoreLogs(
       id,
+      user.userId,
       limit ? Number.parseInt(limit) : 50,
     );
   }
@@ -110,14 +121,18 @@ export class ChoresController {
   @Get("stats/user/:userId")
   async getUserChoreStats(
     @Param("userId") userId: string,
+    @CurrentUser() user: { userId: string },
     @Query("moduleId") moduleId?: string,
   ) {
-    return this.choresService.getUserChoreStats(userId, moduleId);
+    return this.choresService.getUserChoreStats(userId, user.userId, moduleId);
   }
 
   @Get("stats/module/:moduleId")
-  async getModuleChoreStats(@Param("moduleId") moduleId: string) {
-    return this.choresService.getModuleChoreStats(moduleId);
+  async getModuleChoreStats(
+    @Param("moduleId") moduleId: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.choresService.getModuleChoreStats(moduleId, user.userId);
   }
 
   @Post("messages")
@@ -129,8 +144,11 @@ export class ChoresController {
   }
 
   @Get("messages/module/:moduleId")
-  async getModuleMessages(@Param("moduleId") moduleId: string) {
-    return this.choresService.getModuleMessages(moduleId);
+  async getModuleMessages(
+    @Param("moduleId") moduleId: string,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.choresService.getModuleMessages(moduleId, user.userId);
   }
 
   @Post("messages/:id/reply")
