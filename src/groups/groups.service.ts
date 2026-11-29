@@ -110,8 +110,6 @@ export class GroupsService {
             user: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
                 avatarUrl: true,
               },
@@ -216,8 +214,6 @@ export class GroupsService {
         user: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
           },
@@ -270,8 +266,6 @@ export class GroupsService {
         user: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
           },
@@ -305,8 +299,6 @@ export class GroupsService {
         author: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
           },
@@ -335,8 +327,6 @@ export class GroupsService {
         author: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
           },
@@ -430,8 +420,6 @@ export class GroupsService {
             user: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
                 avatarUrl: true,
               },
@@ -555,8 +543,6 @@ export class GroupsService {
       creator: {
         select: {
           id: true,
-          firstName: true,
-          lastName: true,
           nickname: true,
           avatarUrl: true,
         },
@@ -570,8 +556,6 @@ export class GroupsService {
       creator: {
         select: {
           id: true,
-          firstName: true,
-          lastName: true,
           nickname: true,
           avatarUrl: true,
         },

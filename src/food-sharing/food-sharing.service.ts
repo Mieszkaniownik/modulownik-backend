@@ -48,8 +48,6 @@ export class FoodSharingService {
         owner: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
           },
@@ -110,8 +108,6 @@ export class FoodSharingService {
         owner: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
           },
@@ -119,8 +115,7 @@ export class FoodSharingService {
         reservedBy: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
+            nickname: true,
           },
         },
       },
@@ -142,8 +137,6 @@ export class FoodSharingService {
         owner: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
             room: {
@@ -164,8 +157,7 @@ export class FoodSharingService {
         reservedBy: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
+            nickname: true,
             avatarUrl: true,
           },
         },
@@ -186,8 +178,7 @@ export class FoodSharingService {
         reservedBy: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
+            nickname: true,
             avatarUrl: true,
           },
         },
@@ -223,8 +214,7 @@ export class FoodSharingService {
         owner: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
+            nickname: true,
             avatarUrl: true,
           },
         },
@@ -263,16 +253,14 @@ export class FoodSharingService {
         owner: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
+            nickname: true,
             avatarUrl: true,
           },
         },
         reservedBy: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
+            nickname: true,
             avatarUrl: true,
           },
         },

@@ -12,8 +12,6 @@ import { CreateReportDto } from "./dto";
 const userSelect = {
   id: true,
   email: true,
-  firstName: true,
-  lastName: true,
   nickname: true,
   isAdmin: true,
   isBanned: true,
@@ -41,10 +39,6 @@ export class AdminService {
         ? {
             OR: [
               { email: { contains: search, mode: "insensitive" as const } },
-              {
-                firstName: { contains: search, mode: "insensitive" as const },
-              },
-              { lastName: { contains: search, mode: "insensitive" as const } },
               { nickname: { contains: search, mode: "insensitive" as const } },
             ],
           }

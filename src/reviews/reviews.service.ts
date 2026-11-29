@@ -310,8 +310,6 @@ export class ReviewsService {
       author: {
         select: {
           id: true,
-          firstName: true,
-          lastName: true,
           nickname: true,
           avatarUrl: true,
         },
@@ -324,8 +322,6 @@ export class ReviewsService {
       author: {
         select: {
           id: true,
-          firstName: true,
-          lastName: true,
           nickname: true,
           avatarUrl: true,
         },

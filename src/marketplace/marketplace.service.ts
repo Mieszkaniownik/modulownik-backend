@@ -121,8 +121,6 @@ export class MarketplaceService {
         seller: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
             points: true,
@@ -231,8 +229,6 @@ export class MarketplaceService {
       seller: {
         select: {
           id: true,
-          firstName: true,
-          lastName: true,
           nickname: true,
           avatarUrl: true,
         },

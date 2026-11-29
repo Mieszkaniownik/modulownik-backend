@@ -114,8 +114,6 @@ export class PostsService {
             author: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
                 avatarUrl: true,
               },
@@ -125,8 +123,6 @@ export class PostsService {
                 author: {
                   select: {
                     id: true,
-                    firstName: true,
-                    lastName: true,
                     nickname: true,
                     avatarUrl: true,
                   },
@@ -208,8 +204,6 @@ export class PostsService {
         author: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
           },
@@ -278,8 +272,6 @@ export class PostsService {
       author: {
         select: {
           id: true,
-          firstName: true,
-          lastName: true,
           nickname: true,
           avatarUrl: true,
         },
@@ -307,9 +299,7 @@ export class PostsService {
     if (typedPost.isAnonymous && typedPost.author) {
       typedPost.author = {
         id: "anonymous",
-        firstName: "Anonymous",
-        lastName: "User",
-        nickname: null,
+        nickname: "Anonymous",
         avatarUrl: null,
       };
     }

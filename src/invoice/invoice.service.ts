@@ -21,8 +21,6 @@ import {
 
 const userSelect = {
   id: true,
-  firstName: true,
-  lastName: true,
   nickname: true,
   avatarUrl: true,
   email: true,

@@ -22,17 +22,13 @@ import {
 
 const userSelect = {
   id: true,
-  firstName: true,
-  lastName: true,
   nickname: true,
   avatarUrl: true,
 };
 
 export interface UserSummary {
   id: string;
-  firstName: string;
-  lastName: string;
-  nickname: string | null;
+  nickname: string;
   avatarUrl: string | null;
 }
 

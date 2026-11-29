@@ -54,8 +54,6 @@ export class ServicesService {
         user: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
           },
@@ -71,8 +69,6 @@ export class ServicesService {
         user: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
           },
@@ -85,8 +81,7 @@ export class ServicesService {
             reviewer: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
+                nickname: true,
                 avatarUrl: true,
               },
             },
@@ -114,8 +109,7 @@ export class ServicesService {
             client: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
+                nickname: true,
                 avatarUrl: true,
               },
             },
@@ -143,8 +137,6 @@ export class ServicesService {
         user: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
           },
@@ -186,8 +178,6 @@ export class ServicesService {
             user: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
                 avatarUrl: true,
               },
@@ -241,8 +231,6 @@ export class ServicesService {
             user: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
                 avatarUrl: true,
               },
@@ -270,8 +258,6 @@ export class ServicesService {
             user: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
                 avatarUrl: true,
               },
@@ -281,8 +267,7 @@ export class ServicesService {
                 reviewer: {
                   select: {
                     id: true,
-                    firstName: true,
-                    lastName: true,
+                    nickname: true,
                     avatarUrl: true,
                   },
                 },
@@ -382,8 +367,7 @@ export class ServicesService {
             user: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
+                nickname: true,
                 avatarUrl: true,
               },
             },
@@ -403,8 +387,7 @@ export class ServicesService {
             user: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
+                nickname: true,
                 avatarUrl: true,
               },
             },
@@ -457,8 +440,7 @@ export class ServicesService {
             user: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
+                nickname: true,
               },
             },
           },
@@ -527,8 +509,7 @@ export class ServicesService {
         reviewer: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
+            nickname: true,
             avatarUrl: true,
           },
         },

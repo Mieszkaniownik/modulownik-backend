@@ -10,22 +10,13 @@ export class UserResponseDto {
   email: string;
 
   @ApiProperty()
-  firstName: string;
-
-  @ApiProperty()
-  lastName: string;
-
-  @ApiPropertyOptional()
-  nickname?: string | null;
+  nickname: string;
 
   @ApiPropertyOptional()
   avatarUrl?: string | null;
 
   @ApiPropertyOptional()
   bio?: string | null;
-
-  @ApiPropertyOptional()
-  studentId?: string | null;
 
   @ApiPropertyOptional()
   faculty?: string | null;
@@ -56,12 +47,9 @@ export function userToResponseDto(user: User): UserResponseDto {
   return {
     id: user.id,
     email: user.email,
-    firstName: user.firstName,
-    lastName: user.lastName,
     nickname: user.nickname,
     avatarUrl: user.avatarUrl,
     bio: user.bio,
-    studentId: user.studentId,
     faculty: user.faculty,
     yearOfStudy: user.yearOfStudy,
     isVerified: user.isVerified,
@@ -75,9 +63,7 @@ export function userToResponseDto(user: User): UserResponseDto {
 
 export interface PublicUserDto {
   id: string;
-  firstName: string;
-  lastName: string;
-  nickname?: string | null;
+  nickname: string;
   avatarUrl?: string | null;
   points: number;
 }
@@ -85,8 +71,6 @@ export interface PublicUserDto {
 export function userToPublicDto(user: User): PublicUserDto {
   return {
     id: user.id,
-    firstName: user.firstName,
-    lastName: user.lastName,
     nickname: user.nickname,
     avatarUrl: user.avatarUrl,
     points: user.points,

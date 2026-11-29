@@ -34,13 +34,12 @@ export class UserService {
       throw new ConflictException("User with this email already exists");
     }
 
-    if (registerDto.nickname) {
-      const existingNickname = await this.database.user.findUnique({
-        where: { nickname: registerDto.nickname },
-      });
-      if (existingNickname) {
-        throw new ConflictException("Nickname is already taken");
-      }
+    const existingNickname = await this.database.user.findFirst({
+      where: { nickname: { equals: registerDto.nickname, mode: "insensitive" } },
+      select: { id: true },
+    });
+    if (existingNickname) {
+      throw new ConflictException("Nickname is already taken");
     }
 
     const passwordHash = await hash(registerDto.password, 10);
@@ -49,11 +48,7 @@ export class UserService {
       data: {
         email: registerDto.email,
         passwordHash,
-        firstName: registerDto.firstName,
-        lastName: registerDto.lastName,
         nickname: registerDto.nickname,
-        studentId: registerDto.studentId,
-        faculty: registerDto.faculty,
       },
     });
     return userToResponseDto(user);
@@ -128,10 +123,14 @@ export class UserService {
 
     if (
       updateUserDto.nickname &&
-      updateUserDto.nickname !== existingUser.nickname
+      updateUserDto.nickname.toLowerCase() !== existingUser.nickname.toLowerCase()
     ) {
-      const existingNickname = await this.database.user.findUnique({
-        where: { nickname: updateUserDto.nickname },
+      const existingNickname = await this.database.user.findFirst({
+        where: {
+          nickname: { equals: updateUserDto.nickname, mode: "insensitive" },
+          NOT: { id: userId },
+        },
+        select: { id: true },
       });
       if (existingNickname) {
         throw new ConflictException("Nickname is already taken");
