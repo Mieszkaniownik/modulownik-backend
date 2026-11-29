@@ -43,6 +43,14 @@ export class MailService {
     );
   }
 
+  async sendAccountExistsEmail(to: string, link: string): Promise<void> {
+    return this.sendMail(
+      to,
+      "Masz już konto w Modułowniku",
+      `<p>Cześć!</p><p>Ktoś próbował założyć konto na ten adres e-mail, ale konto już istnieje. Jeśli to Ty, zaloguj się lub zresetuj hasło: <a href="${link}">${link}</a></p><p>Jeśli to nie Ty, zignoruj tę wiadomość.</p>`,
+    );
+  }
+
   async sendPasswordResetEmail(to: string, link: string): Promise<void> {
     return this.sendMail(
       to,
