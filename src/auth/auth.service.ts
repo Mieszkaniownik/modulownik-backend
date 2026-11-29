@@ -27,6 +27,9 @@ const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 60 * 60 * 1000;
 const DEFAULT_REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
+const DUMMY_PASSWORD_HASH =
+  "$2b$10$abcdefghijklmnopqrstuuK3vXfQ8mWm0y3dY1m6e1o5s9bQ2c7aK";
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -106,6 +109,7 @@ export class AuthService {
   async signIn(email: string, password: string): Promise<ResponseDto> {
     const user = await this.userService.findOne(email);
     if (!user) {
+      await compare(password, DUMMY_PASSWORD_HASH).catch(() => false);
       throw new UnauthorizedException("Invalid credentials");
     }
 
