@@ -136,6 +136,17 @@ export class AuthService {
   }
 
   async signUp(registerDto: RegisterDto): Promise<{ message: string }> {
+    const message =
+      "Account created. Check your inbox to verify your email address.";
+    const existing = await this.userService.findOne(registerDto.email);
+    if (existing) {
+      await this.mailService.sendAccountExistsEmail(
+        existing.email,
+        `${this.appUrl()}/login`,
+      );
+      return { message };
+    }
+
     const user = await this.userService.create(registerDto);
 
     const token = await this.createAuthToken(
@@ -146,10 +157,7 @@ export class AuthService {
     const link = `${this.appUrl()}/verify-email?token=${token}`;
     await this.mailService.sendVerificationEmail(user.email, link);
 
-    return {
-      message:
-        "Account created. Check your inbox to verify your email address.",
-    };
+    return { message };
   }
 
   async verifyEmail(token: string): Promise<ResponseDto> {

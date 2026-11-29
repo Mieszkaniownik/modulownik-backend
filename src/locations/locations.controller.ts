@@ -11,6 +11,8 @@ import {
 
 import { CurrentUser, Public } from "../auth/decorators";
 import { JwtAuthGuard } from "../auth/guards";
+import { RequireAdmin } from "../auth/roles/role.decorator";
+import { AdminGuard } from "../auth/roles/role.guard";
 import {
   AssignRoomDto,
   CreateCampusDto,
@@ -37,7 +39,8 @@ export class LocationsController {
     return this.locationsService.getCampusById(id);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @RequireAdmin()
   @Post("campuses")
   async createCampus(@Body() dto: CreateCampusDto) {
     return this.locationsService.createCampus(dto);
@@ -61,7 +64,8 @@ export class LocationsController {
     return this.locationsService.getAllDorms(campusId);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @RequireAdmin()
   @Post("dorms")
   async createDorm(@Body() dto: CreateDormDto) {
     return this.locationsService.createDorm(dto);
@@ -79,7 +83,8 @@ export class LocationsController {
     return this.locationsService.getFloorById(id);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @RequireAdmin()
   @Post("floors")
   async createFloor(@Body() dto: CreateFloorDto) {
     return this.locationsService.createFloor(dto);
@@ -97,7 +102,8 @@ export class LocationsController {
     return this.locationsService.getModuleById(id);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @RequireAdmin()
   @Post("modules")
   async createModule(@Body() dto: CreateModuleDto) {
     return this.locationsService.createModule(dto);
@@ -115,10 +121,21 @@ export class LocationsController {
     return this.locationsService.getRoomById(id);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @RequireAdmin()
   @Post("rooms")
   async createRoom(@Body() dto: CreateRoomDto) {
     return this.locationsService.createRoom(dto);
+  }
+
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @RequireAdmin()
+  @Patch("users/:userId/room")
+  async assignUserRoom(
+    @Param("userId") userId: string,
+    @Body() dto: AssignRoomDto,
+  ) {
+    return this.locationsService.assignUserToRoom(userId, dto.roomId);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -127,7 +144,7 @@ export class LocationsController {
     @CurrentUser() user: { userId: string },
     @Body() dto: AssignRoomDto,
   ) {
-    return this.locationsService.assignUserToRoom(user.userId, dto.roomId);
+    return this.locationsService.selfAssignRoom(user.userId, dto.roomId);
   }
 
   @UseGuards(JwtAuthGuard)

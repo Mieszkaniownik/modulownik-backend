@@ -32,7 +32,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   async validate(payload: JwtPayload): Promise<JwtPayload> {
     const user = await this.db.user.findUnique({
       where: { id: payload.sub },
-      select: { isBanned: true },
+      select: { isBanned: true, isAdmin: true },
     });
     if (!user) {
       throw new UnauthorizedException("User not found");
@@ -40,6 +40,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (user.isBanned) {
       throw new UnauthorizedException("Account suspended");
     }
-    return { sub: payload.sub, email: payload.email, isAdmin: payload.isAdmin };
+    return { sub: payload.sub, email: payload.email, isAdmin: user.isAdmin };
   }
 }

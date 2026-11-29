@@ -1,5 +1,8 @@
+import { Prisma } from "@prisma/client";
+
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -17,8 +20,28 @@ import {
 export class LocationsService {
   constructor(private readonly database: DatabaseService) {}
 
+  private async createOrConflict<T>(
+    op: () => Promise<T>,
+    message: string,
+  ): Promise<T> {
+    try {
+      return await op();
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        throw new ConflictException(message);
+      }
+      throw error;
+    }
+  }
+
   async createCampus(dto: CreateCampusDto) {
-    return this.database.campus.create({ data: dto });
+    return this.createOrConflict(
+      () => this.database.campus.create({ data: dto }),
+      "Campus with this name already exists",
+    );
   }
 
   async getAllCampuses() {
@@ -67,7 +90,10 @@ export class LocationsService {
       throw new NotFoundException("Campus not found");
     }
 
-    return this.database.dorm.create({ data: dto });
+    return this.createOrConflict(
+      () => this.database.dorm.create({ data: dto }),
+      "Dorm with this name already exists on this campus",
+    );
   }
 
   async getAllDorms(campusId?: string) {
@@ -123,7 +149,10 @@ export class LocationsService {
       );
     }
 
-    return this.database.floor.create({ data: dto });
+    return this.createOrConflict(
+      () => this.database.floor.create({ data: dto }),
+      "Floor with this number already exists in this dorm",
+    );
   }
 
   async getFloorsByDorm(dormId: string) {
@@ -173,7 +202,10 @@ export class LocationsService {
       throw new NotFoundException("Floor not found");
     }
 
-    return this.database.module.create({ data: dto });
+    return this.createOrConflict(
+      () => this.database.module.create({ data: dto }),
+      "Module with this name already exists on this floor",
+    );
   }
 
   async getModuleById(id: string) {
@@ -254,13 +286,17 @@ export class LocationsService {
       throw new NotFoundException("Module not found");
     }
 
-    return this.database.room.create({
-      data: {
-        number: dto.number,
-        moduleId: dto.moduleId,
-        capacity: dto.capacity || 2,
-      },
-    });
+    return this.createOrConflict(
+      () =>
+        this.database.room.create({
+          data: {
+            number: dto.number,
+            moduleId: dto.moduleId,
+            capacity: dto.capacity || 2,
+          },
+        }),
+      "Room with this number already exists in this module",
+    );
   }
 
   async getRoomById(id: string) {
@@ -298,7 +334,28 @@ export class LocationsService {
     return room;
   }
 
+  async selfAssignRoom(userId: string, roomId: string) {
+    const actor = await this.database.user.findUnique({
+      where: { id: userId },
+      select: { isAdmin: true },
+    });
+    if (!actor?.isAdmin) {
+      throw new ForbiddenException(
+        "Room assignment is managed by an administrator",
+      );
+    }
+    return this.assignUserToRoom(userId, roomId);
+  }
+
   async assignUserToRoom(userId: string, roomId: string) {
+    const target = await this.database.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+    if (!target) {
+      throw new NotFoundException("User not found");
+    }
+
     const room = await this.database.room.findUnique({
       where: { id: roomId },
       include: { _count: { select: { residents: true } } },
@@ -315,7 +372,12 @@ export class LocationsService {
     return this.database.user.update({
       where: { id: userId },
       data: { roomId },
-      include: {
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        nickname: true,
+        roomId: true,
         room: {
           include: {
             module: {
@@ -339,6 +401,7 @@ export class LocationsService {
     return this.database.user.update({
       where: { id: userId },
       data: { roomId: null },
+      select: { id: true, roomId: true },
     });
   }
 
