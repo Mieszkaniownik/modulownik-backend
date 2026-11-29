@@ -103,12 +103,9 @@ model User {
   id           String   @id @default(cuid())
   email        String   @unique
   passwordHash String
-  firstName    String
-  lastName     String
-  nickname     String?  @unique
+  nickname     String   @unique
   avatarUrl    String?
   bio          String?
-  studentId    String?  @unique // Index number
   faculty      String?
   yearOfStudy  Int?
   isVerified   Boolean  @default(false)

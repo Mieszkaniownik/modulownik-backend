@@ -344,8 +344,6 @@ export class AlertsService {
       author: {
         select: {
           id: true,
-          firstName: true,
-          lastName: true,
           nickname: true,
           avatarUrl: true,
         },

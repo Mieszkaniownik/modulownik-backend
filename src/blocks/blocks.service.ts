@@ -4,8 +4,6 @@ import { DatabaseService } from "../database/database.service";
 
 const userSelect = {
   id: true,
-  firstName: true,
-  lastName: true,
   nickname: true,
   avatarUrl: true,
 };

@@ -251,13 +251,10 @@ async function main() {
     data: {
       email: "admin@modulownik.pl",
       passwordHash: password,
-      firstName: "Admin",
-      lastName: "Modułownik",
       nickname: "admin",
       isAdmin: true,
       isVerified: true,
       points: 1000,
-      bio: "System administrator",
     },
   });
 
@@ -265,16 +262,10 @@ async function main() {
     data: {
       email: "jan.kowalski@student.pwr.edu.pl",
       passwordHash: password,
-      firstName: "Jan",
-      lastName: "Kowalski",
       nickname: "janek",
-      studentId: "123456",
-      faculty: "W4N - Informatyka",
-      yearOfStudy: 3,
       isVerified: true,
       points: 250,
       roomId: rooms[0].id,
-      bio: "Computer Science student, love gaming and programming",
     },
   });
 
@@ -282,16 +273,10 @@ async function main() {
     data: {
       email: "anna.nowak@student.pwr.edu.pl",
       passwordHash: password,
-      firstName: "Anna",
-      lastName: "Nowak",
       nickname: "ania",
-      studentId: "234567",
-      faculty: "W1 - Architektura",
-      yearOfStudy: 2,
       isVerified: true,
       points: 180,
       roomId: rooms[1].id,
-      bio: "Architecture student, interested in interior design",
     },
   });
 
@@ -299,16 +284,10 @@ async function main() {
     data: {
       email: "piotr.wisniewski@student.pwr.edu.pl",
       passwordHash: password,
-      firstName: "Piotr",
-      lastName: "Wiśniewski",
       nickname: "piotrek",
-      studentId: "345678",
-      faculty: "W8 - Mechaniczny",
-      yearOfStudy: 4,
       isVerified: true,
       points: 420,
       roomId: rooms[2].id,
-      bio: "Final year mechanical engineering student",
     },
   });
 
@@ -316,12 +295,7 @@ async function main() {
     data: {
       email: "maria.zielinska@student.pwr.edu.pl",
       passwordHash: password,
-      firstName: "Maria",
-      lastName: "Zielińska",
       nickname: "marysia",
-      studentId: "456789",
-      faculty: "W4N - Informatyka",
-      yearOfStudy: 1,
       isVerified: true,
       points: 75,
       roomId: rooms[3].id,
@@ -332,12 +306,7 @@ async function main() {
     data: {
       email: "tomasz.kaczmarek@student.pwr.edu.pl",
       passwordHash: password,
-      firstName: "Tomasz",
-      lastName: "Kaczmarek",
       nickname: "tomek",
-      studentId: "567890",
-      faculty: "W2 - Budownictwo",
-      yearOfStudy: 2,
       isVerified: false,
       points: 50,
       roomId: rooms[10].id,

@@ -62,8 +62,6 @@ export class LeaderboardService {
         where: userWhere,
         select: {
           id: true,
-          firstName: true,
-          lastName: true,
           nickname: true,
           avatarUrl: true,
           points: true,
@@ -115,8 +113,6 @@ export class LeaderboardService {
       where: { id: { in: userIds } },
       select: {
         id: true,
-        firstName: true,
-        lastName: true,
         nickname: true,
         avatarUrl: true,
         room: {

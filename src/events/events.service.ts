@@ -107,8 +107,6 @@ export class EventsService {
             user: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
                 avatarUrl: true,
               },
@@ -206,8 +204,6 @@ export class EventsService {
           user: {
             select: {
               id: true,
-              firstName: true,
-              lastName: true,
               nickname: true,
               avatarUrl: true,
             },
@@ -226,8 +222,6 @@ export class EventsService {
         user: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
           },
@@ -273,8 +267,6 @@ export class EventsService {
       creator: {
         select: {
           id: true,
-          firstName: true,
-          lastName: true,
           nickname: true,
           avatarUrl: true,
         },

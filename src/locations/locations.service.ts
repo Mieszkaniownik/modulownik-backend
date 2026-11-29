@@ -241,8 +241,6 @@ export class LocationsService {
             residents: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
                 avatarUrl: true,
               },
@@ -283,8 +281,6 @@ export class LocationsService {
         residents: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
           },
@@ -369,8 +365,6 @@ export class LocationsService {
         residents: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
             points: true,
@@ -432,8 +426,6 @@ export class LocationsService {
 
   private readonly userRoomSelect = {
     id: true,
-    firstName: true,
-    lastName: true,
     nickname: true,
     roomId: true,
     room: {
@@ -474,8 +466,6 @@ export class LocationsService {
       data: { roomId },
       select: {
         id: true,
-        firstName: true,
-        lastName: true,
         nickname: true,
         roomId: true,
         room: {

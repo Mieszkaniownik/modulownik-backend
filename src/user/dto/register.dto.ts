@@ -1,13 +1,13 @@
 import {
   IsEmail,
   IsNotEmpty,
-  IsOptional,
   IsString,
+  Matches,
   MaxLength,
   MinLength,
 } from "class-validator";
 
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { ApiProperty } from "@nestjs/swagger";
 
 export class RegisterDto {
   @ApiProperty({ description: "User email address" })
@@ -24,33 +24,14 @@ export class RegisterDto {
   @IsNotEmpty()
   password: string;
 
-  @ApiProperty({ description: "User first name" })
+  @ApiProperty({
+    description: "Unique nickname (3-32 characters: letters, digits, _ . -)",
+  })
   @IsString()
-  @MaxLength(50)
-  @IsNotEmpty()
-  firstName: string;
-
-  @ApiProperty({ description: "User last name" })
-  @IsString()
-  @MaxLength(50)
-  @IsNotEmpty()
-  lastName: string;
-
-  @ApiPropertyOptional({ description: "User nickname (unique)" })
-  @IsOptional()
-  @IsString()
-  @MaxLength(30)
-  nickname?: string;
-
-  @ApiPropertyOptional({ description: "Student ID number" })
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  studentId?: string;
-
-  @ApiPropertyOptional({ description: "Faculty name" })
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  faculty?: string;
+  @MinLength(3)
+  @MaxLength(32)
+  @Matches(/^[\p{L}\p{N}_.-]+$/u, {
+    message: "nickname may contain only letters, digits, _ . and -",
+  })
+  nickname: string;
 }

@@ -50,15 +50,13 @@ export class ChoresService {
       include: {
         module: true,
         createdBy: {
-          select: { id: true, firstName: true, lastName: true, nickname: true },
+          select: { id: true, nickname: true },
         },
         assignments: {
           include: {
             user: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
               },
             },
@@ -102,7 +100,7 @@ export class ChoresService {
       include: {
         module: true,
         createdBy: {
-          select: { id: true, firstName: true, lastName: true, nickname: true },
+          select: { id: true, nickname: true },
         },
         assignments: {
           where: { isCurrently: true },
@@ -110,8 +108,6 @@ export class ChoresService {
             user: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
               },
             },
@@ -137,15 +133,13 @@ export class ChoresService {
       include: {
         module: true,
         createdBy: {
-          select: { id: true, firstName: true, lastName: true, nickname: true },
+          select: { id: true, nickname: true },
         },
         assignments: {
           include: {
             user: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
               },
             },
@@ -157,8 +151,6 @@ export class ChoresService {
             user: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
               },
             },
@@ -194,15 +186,13 @@ export class ChoresService {
       include: {
         module: true,
         createdBy: {
-          select: { id: true, firstName: true, lastName: true, nickname: true },
+          select: { id: true, nickname: true },
         },
         assignments: {
           include: {
             user: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
               },
             },
@@ -248,7 +238,7 @@ export class ChoresService {
       },
       include: {
         user: {
-          select: { id: true, firstName: true, lastName: true, nickname: true },
+          select: { id: true, nickname: true },
         },
         chore: true,
       },
@@ -329,7 +319,7 @@ export class ChoresService {
       },
       include: {
         user: {
-          select: { id: true, firstName: true, lastName: true, nickname: true },
+          select: { id: true, nickname: true },
         },
         chore: true,
       },
@@ -365,7 +355,7 @@ export class ChoresService {
       where: { choreId },
       include: {
         user: {
-          select: { id: true, firstName: true, lastName: true, nickname: true },
+          select: { id: true, nickname: true },
         },
       },
       orderBy: { scheduledAt: "desc" },
@@ -416,7 +406,7 @@ export class ChoresService {
     await this.membership.assertModuleMember(actorId, moduleId);
     const users = await this.db.user.findMany({
       where: { room: { module: { id: moduleId } } },
-      select: { id: true, firstName: true, lastName: true, nickname: true },
+      select: { id: true, nickname: true },
     });
 
     const stats = await Promise.all(
@@ -444,8 +434,6 @@ export class ChoresService {
           : {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
               },
             },
@@ -455,8 +443,6 @@ export class ChoresService {
             author: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
               },
             },
@@ -473,7 +459,7 @@ export class ChoresService {
       where: { moduleId },
       include: {
         author: {
-          select: { id: true, firstName: true, lastName: true, nickname: true },
+          select: { id: true, nickname: true },
         },
         module: true,
         replies: {
@@ -481,8 +467,6 @@ export class ChoresService {
             author: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
               },
             },
@@ -531,8 +515,6 @@ export class ChoresService {
           : {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
               },
             },

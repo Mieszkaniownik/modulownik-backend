@@ -121,8 +121,6 @@ export class IssuesService {
             author: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
                 avatarUrl: true,
                 isAdmin: true,
@@ -281,8 +279,6 @@ export class IssuesService {
         author: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
             isAdmin: true,
@@ -349,8 +345,6 @@ export class IssuesService {
       author: {
         select: {
           id: true,
-          firstName: true,
-          lastName: true,
           nickname: true,
           avatarUrl: true,
         },

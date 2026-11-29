@@ -23,8 +23,7 @@ async function createUser(
     data: {
       email,
       passwordHash: await hash("Password1!", 10),
-      firstName: "Test",
-      lastName: "User",
+      nickname: email.split("@")[0],
       isVerified: true,
       isAdmin: extra.isAdmin ?? false,
       roomId,
@@ -150,8 +149,7 @@ describe("Authorization (e2e)", () => {
       data: {
         email: "unverified@example.com",
         passwordHash: await hash("Password1!", 10),
-        firstName: "Un",
-        lastName: "Verified",
+        nickname: "unverified",
         isVerified: false,
       },
     });

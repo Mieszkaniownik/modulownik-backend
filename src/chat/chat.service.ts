@@ -32,8 +32,6 @@ export class ChatService {
               user: {
                 select: {
                   id: true,
-                  firstName: true,
-                  lastName: true,
                   nickname: true,
                   avatarUrl: true,
                 },
@@ -65,8 +63,6 @@ export class ChatService {
             user: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
                 avatarUrl: true,
               },
@@ -88,8 +84,6 @@ export class ChatService {
             user: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
                 avatarUrl: true,
               },
@@ -123,8 +117,6 @@ export class ChatService {
             user: {
               select: {
                 id: true,
-                firstName: true,
-                lastName: true,
                 nickname: true,
                 avatarUrl: true,
               },
@@ -167,8 +159,6 @@ export class ChatService {
         sender: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
           },
@@ -210,8 +200,6 @@ export class ChatService {
         sender: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
             nickname: true,
             avatarUrl: true,
           },

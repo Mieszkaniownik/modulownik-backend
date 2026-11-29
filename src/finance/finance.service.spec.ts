@@ -6,9 +6,7 @@ import { FinanceService } from "./finance.service";
 
 const user = (id: string) => ({
   id,
-  firstName: id,
-  lastName: "Test",
-  nickname: null,
+  nickname: id,
   avatarUrl: null,
 });
 
