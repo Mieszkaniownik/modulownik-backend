@@ -1,4 +1,4 @@
-# Modułownik — backend
+# Modułownik: backend
 
 NestJS + Prisma + PostgreSQL API for **Modułownik**, a community platform for
 student dormitories (Campus → Dorm → Floor → Module → Room). The frontend lives
@@ -15,7 +15,7 @@ in the [`modulownik-frontend`](../modulownik-frontend) repository.
 
 Around each floor's **module** (a group of rooms) it provides: a feed, events, a
 marketplace, chat, chores, shopping lists, shared expenses / invoices /
-settlements, food sharing, issue reports, reviews, groups and local alerts — plus
+settlements, food sharing, issue reports, reviews, groups and local alerts, plus
 a points system and a moderation/admin area.
 
 ## Local setup
@@ -53,7 +53,7 @@ See `.env.example`. Notable variables:
 | Variable              | Purpose                                                        |
 | --------------------- | -------------------------------------------------------------- |
 | `DATABASE_URL`        | Postgres connection string                                     |
-| `JWT_SECRET`          | signing secret — **required**, ≥ 32 chars in production        |
+| `JWT_SECRET`          | signing secret, **required**, ≥ 32 chars in production        |
 | `JWT_EXPIRES_IN`      | access-token lifetime (default `15m`)                          |
 | `CORS_ORIGIN`         | comma-separated allowed origins (falls back to `FRONTEND_URL`) |
 | `APP_URL`             | public URL used in verification/reset emails                   |
@@ -75,7 +75,8 @@ See `.env.example`. Notable variables:
 ## Operations
 
 - Health probe: `GET /api/health` (200/503).
-- Backups: `scripts/backup.sh` / `scripts/restore.sh` — see [`docs/BACKUP.md`](docs/BACKUP.md).
+- Backups: `scripts/backup.sh` / `scripts/restore.sh`, see [`docs/BACKUP.md`](docs/BACKUP.md).
+- Exposure (tunnel, firewall, Cloudflare Access): [`docs/EXPOSURE.md`](docs/EXPOSURE.md).
 
 ## Testing
 
